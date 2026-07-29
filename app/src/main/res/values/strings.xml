@@ -1,0 +1,92 @@
+<resources>
+    <string name="app_name">Private Diary</string>
+    <string name="add_entry">Add Entry</string>
+    <string name="import_from_drive">Import from Drive</string>
+    <string name="new_entry_title">New Diary Entry</string>
+    <string name="new_entry_content">Write your thoughts here...</string>
+    <string name="empty_state_title">Your diary is empty</string>
+    <string name="empty_state_subtitle">Tap + to start writing</string>
+    <string name="save_entry">Save Entry</string>
+    <string name="action_search">Search</string>
+    <string name="action_settings">Settings</string>
+    <string name="new_folder">New Folder</string>
+    <string name="new_file">New File</string>
+    <string name="create">Create</string>
+    <string name="cancel">Cancel</string>
+    <string name="edit_entry">Edit Entry</string>
+    <string name="title_hint">Title</string>
+    <string name="content_hint">Start writing...</string>
+    <string name="entry_deleted">Entry deleted</string>
+    <string name="folder_deleted">Folder deleted</string>
+    <string name="undo_label">UNDO</string>
+    <string name="font_size">Font Size</string>
+    <string name="font_color">Font Color</string>
+    <string name="line_spacing">Line Spacing</string>
+    <string name="bold">Bold</string>
+    <string name="italic">Italic</string>
+    <string name="strikethrough">Strikethrough</string>
+    <string name="bullet_list">Bullet List</string>
+    <string name="word_count_template">Words: %1$d</string>
+    <string name="char_count_template">Chars: %1$d</string>
+    <string name="untitled">Untitled</string>
+    <string name="folder_prefix">Folder • %1$s</string>
+
+    <string name="action_sort">Sort By</string>
+    <string name="action_appearance">Appearance</string>
+    <string name="action_sync">Sync to Drive</string>
+    <string name="action_auto_sync">Auto-sync Settings</string>
+    <string name="auto_sync_enabled">Auto-sync Enabled</string>
+    <string name="auto_sync_disabled">Auto-sync Disabled</string>
+    <string name="action_about">About</string>
+
+    <string name="about_title"><b>About Private Diary</b></string>
+    <string name="about_intro_label">Introduction</string>
+    <string name="about_intro_content">Private Diary is designed to keep your thoughts secure and accessible. We use local storage for maximum privacy and Google Drive for seamless synchronization.</string>
+    <string name="about_reason_label">Our Purpose</string>
+    <string name="about_reason_content">Our goal is to provide a clean, distraction-free writing environment that you can carry anywhere, ensuring your personal memories remain yours alone.</string>
+    <string name="about_message">Private Diary is your personal space to record thoughts securely.</string>
+
+    <string name="privacy_policy">Privacy Policy</string>
+    <string name="terms_and_conditions">Terms and Conditions</string>
+    <string name="close">Close</string>
+
+    <string name="effective_date">Effective Date: July 30, 2026</string>
+
+    <string name="privacy_policy_section_1_title">1. Local Storage</string>
+    <string name="privacy_policy_section_1_body">All your diary entries are stored locally on your device unless you choose to use the Google Drive backup feature.</string>
+    <string name="privacy_policy_section_2_title">2. Data Collection</string>
+    <string name="privacy_policy_section_2_body">We do not collect, store, or share any of your personal data or diary content.</string>
+    <string name="privacy_policy_section_3_title">3. Permissions</string>
+    <string name="privacy_policy_section_3_body">The app requires Internet access and Google Account permissions only to perform the synchronization you request.</string>
+
+    <string name="terms_section_1_title">1. Data Ownership</string>
+    <string name="terms_section_1_body">You own all the content you create.</string>
+    <string name="terms_section_2_title">2. Responsibility</string>
+    <string name="terms_section_2_body">You are responsible for maintaining the security of your device and your Google Account.</string>
+    <string name="terms_section_3_title">3. Limitation of Liability</string>
+    <string name="terms_section_3_body">We provide this app \"as is\" and are not liable for any data loss occurring from device failure or account issues.</string>
+
+    <string name="policy_contact_info">If you have any feedback or concern, please contact us at:</string>
+    <string name="policy_email">private.diary@gmail.com</string>
+    <string name="policy_developer">Developer: Gabriel Miel</string>
+
+    <string name="appearance_default">Default (Grey)</string>
+    <string name="appearance_white">Pure White</string>
+    <string name="appearance_black">Complete Black</string>
+
+    <string name="action_biometric_lock">Biometric Lock</string>
+    <string name="biometric_prompt_title">Biometric Authentication</string>
+    <string name="biometric_prompt_subtitle">Unlock Private Diary</string>
+    <string name="biometric_prompt_negative_button">Cancel</string>
+    <string name="biometric_error_no_hardware">No biometric hardware found.</string>
+    <string name="biometric_error_hw_unavailable">Biometric hardware is currently unavailable.</string>
+    <string name="biometric_error_none_enrolled">No biometrics enrolled on this device.</string>
+
+    <string name="about_features_label">Key Features</string>
+    <string name="about_features_content">• Secure local storage\n• Google Drive synchronization\n• Biometric lock protection\n• Customizable appearances\n• Folder organization\n• Rich text formatting</string>
+    <string name="about_version_label">Version %1$s</string>
+    <string name="about_contact_label">Feedback &amp; Support</string>
+    <string name="about_contact_content">If you have any feedback or concerns, please contact us at:</string>
+    <string name="about_email">private.diary@gmail.com</string>
+    <string name="about_developer">Developer: Gabriel Miel</string>
+</resources>

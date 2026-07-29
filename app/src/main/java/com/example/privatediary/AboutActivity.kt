@@ -1,0 +1,73 @@
+package com.example.privatediary
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.os.Bundle
+import android.view.View
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.button.MaterialButton
+
+class AboutActivity : AppCompatActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_about)
+
+        val toolbar = findViewById<MaterialToolbar>(R.id.toolbar)
+        setSupportActionBar(toolbar)
+        toolbar.setNavigationOnClickListener { finish() }
+
+        findViewById<MaterialButton>(R.id.btn_privacy_policy).setOnClickListener {
+            startActivity(Intent(this, PrivacyPolicyActivity::class.java))
+        }
+
+        findViewById<MaterialButton>(R.id.btn_terms).setOnClickListener {
+            startActivity(Intent(this, TermsActivity::class.java))
+        }
+
+        // Set version
+        try {
+            val pInfo = packageManager.getPackageInfo(packageName, 0)
+            findViewById<TextView>(R.id.tv_version).text = getString(R.string.about_version_label, pInfo.versionName)
+        } catch (e: Exception) {
+            findViewById<TextView>(R.id.tv_version).visibility = View.GONE
+        }
+
+        applyAppearance()
+    }
+
+    private fun applyAppearance() {
+        val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
+        val type = prefs.getInt("appearance_type", 0)
+        val (bgColor, toolbarColor, textColor, purpleColor) = when (type) {
+            1 -> arrayOf(R.color.background_light, R.color.toolbar_white, Color.BLACK, R.color.coding_purple_dark)
+            2 -> arrayOf(R.color.black, R.color.toolbar_black, Color.WHITE, R.color.coding_purple)
+            else -> arrayOf(R.color.background_deep, R.color.toolbar_black, Color.WHITE, R.color.coding_purple)
+        }
+
+        findViewById<View>(R.id.main).setBackgroundColor(ContextCompat.getColor(this, bgColor as Int))
+        findViewById<MaterialToolbar>(R.id.toolbar).setBackgroundColor(ContextCompat.getColor(this, toolbarColor as Int))
+        
+        val colorInt = textColor as Int
+        val purpleInt = ContextCompat.getColor(this, purpleColor as Int)
+        
+        findViewById<TextView>(R.id.tv_about_title).setTextColor(colorInt)
+        findViewById<TextView>(R.id.tv_intro_label).setTextColor(purpleInt)
+        findViewById<TextView>(R.id.tv_intro_content).setTextColor(colorInt)
+        findViewById<TextView>(R.id.tv_features_label).setTextColor(purpleInt)
+        findViewById<TextView>(R.id.tv_features_content).setTextColor(colorInt)
+        findViewById<TextView>(R.id.tv_contact_label).setTextColor(purpleInt)
+        findViewById<TextView>(R.id.tv_contact_content).setTextColor(colorInt)
+        findViewById<TextView>(R.id.tv_email).setTextColor(purpleInt)
+        findViewById<TextView>(R.id.tv_developer).setTextColor(colorInt)
+        
+        // Match status bar
+        window.statusBarColor = ContextCompat.getColor(this, toolbarColor)
+        if (type == 1) {
+            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        }
+    }
+}

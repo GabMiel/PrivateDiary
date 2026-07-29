@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="dark_grayish">#333333</color> <!-- Default App Background -->
+    <color name="background_deep">#1A1A1B</color>
+    <color name="background_blue">#1E2A38</color>
+    <color name="background_light">#F5F5F5</color>
+    <color name="light_gray">#AAAAAA</color>
+    <color name="fab_bg_gray">#555555</color>
+    <color name="fab_icon_gray">#D1D1D1</color>
+    <color name="text_secondary">#B0B0B0</color>
+    <color name="folder_color">#FFCA28</color>
+    <color name="coding_purple">#BB86FC</color>
+    <color name="coding_purple_dark">#3700B3</color>
+
+    <!-- Theme specific colors -->
+    <color name="toolbar_default">#212121</color>
+    <color name="toolbar_white">#F5F5F5</color>
+    <color name="toolbar_black">#000000</color>
+</resources>

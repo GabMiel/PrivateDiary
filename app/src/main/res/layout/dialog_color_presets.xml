@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="#1A1A1B"
+    android:orientation="vertical"
+    android:padding="24dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Select Color"
+        android:textColor="@color/white"
+        android:textSize="20sp"
+        android:layout_marginBottom="24dp" />
+
+    <GridLayout
+        android:id="@+id/gl_presets"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:columnCount="6"
+        android:alignmentMode="alignMargins"
+        android:layout_marginBottom="32dp">
+
+        <!-- 18 Preset Colors following a standard ROYGBIV spectrum -->
+        <!-- Row 1 -->
+        <FrameLayout android:id="@+id/preset_1" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="4dp" android:background="#333333" android:padding="2dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#FF0000"/></FrameLayout> <!-- Pure Red -->
+        <FrameLayout android:id="@+id/preset_2" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="4dp" android:background="#333333" android:padding="2dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#FF4500"/></FrameLayout> <!-- Orange Red -->
+        <FrameLayout android:id="@+id/preset_3" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="4dp" android:background="#333333" android:padding="2dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#FFA500"/></FrameLayout> <!-- Orange -->
+        <FrameLayout android:id="@+id/preset_4" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="4dp" android:background="#333333" android:padding="2dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#FFFF00"/></FrameLayout> <!-- Pure Yellow -->
+        <FrameLayout android:id="@+id/preset_5" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="4dp" android:background="#333333" android:padding="2dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#ADFF2F"/></FrameLayout> <!-- Green Yellow -->
+        <FrameLayout android:id="@+id/preset_6" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="4dp" android:background="#333333" android:padding="2dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#00FF00"/></FrameLayout> <!-- Pure Green -->
+
+        <!-- Row 2 -->
+        <FrameLayout android:id="@+id/preset_7" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="4dp" android:background="#333333" android:padding="2dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#008000"/></FrameLayout> <!-- Green -->
+        <FrameLayout android:id="@+id/preset_8" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="4dp" android:background="#333333" android:padding="2dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#008080"/></FrameLayout> <!-- Teal -->
+        <FrameLayout android:id="@+id/preset_9" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="4dp" android:background="#333333" android:padding="2dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#00FFFF"/></FrameLayout> <!-- Cyan -->
+        <FrameLayout android:id="@+id/preset_10" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="4dp" android:background="#333333" android:padding="2dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#00BFFF"/></FrameLayout> <!-- Deep Sky Blue -->
+        <FrameLayout android:id="@+id/preset_11" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="4dp" android:background="#333333" android:padding="2dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#0000FF"/></FrameLayout> <!-- Pure Blue -->
+        <FrameLayout android:id="@+id/preset_12" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="4dp" android:background="#333333" android:padding="2dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#4B0082"/></FrameLayout> <!-- Indigo -->
+
+        <!-- Row 3 -->
+        <FrameLayout android:id="@+id/preset_13" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="4dp" android:background="#333333" android:padding="2dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#800080"/></FrameLayout> <!-- Purple -->
+        <FrameLayout android:id="@+id/preset_14" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="4dp" android:background="#333333" android:padding="2dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#FF00FF"/></FrameLayout> <!-- Magenta -->
+        <FrameLayout android:id="@+id/preset_15" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="4dp" android:background="#333333" android:padding="2dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#FFC0CB"/></FrameLayout> <!-- Pink -->
+        <FrameLayout android:id="@+id/preset_16" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="4dp" android:background="#333333" android:padding="2dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#795548"/></FrameLayout> <!-- Brown -->
+        <FrameLayout android:id="@+id/preset_17" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="4dp" android:background="#333333" android:padding="2dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#000000"/></FrameLayout> <!-- Black -->
+        <FrameLayout android:id="@+id/preset_18" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="4dp" android:background="#333333" android:padding="2dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#FFFFFF"/></FrameLayout> <!-- White -->
+    </GridLayout>
+
+    <RelativeLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="24dp">
+
+        <TextView
+            android:id="@+id/btn_customized"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Customized"
+            android:textColor="#90CAF9"
+            android:textSize="16sp"
+            android:layout_centerVertical="true"
+            android:clickable="true"
+            android:focusable="true"
+            android:background="?attr/selectableItemBackground" />
+
+        <TextView
+            android:id="@+id/tv_chosen_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Chosen Color"
+            android:textColor="@color/white"
+            android:textSize="16sp"
+            android:layout_toStartOf="@id/v_color_preview_container"
+            android:layout_marginEnd="12dp"
+            android:layout_centerVertical="true" />
+
+        <FrameLayout
+            android:id="@+id/v_color_preview_container"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_alignParentEnd="true"
+            android:background="#333333"
+            android:padding="2dp">
+            <View
+                android:id="@+id/v_color_preview"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@android:color/white" />
+        </FrameLayout>
+    </RelativeLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="end">
+
+        <TextView
+            android:id="@+id/btn_cancel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="CANCEL"
+            android:textColor="@color/white"
+            android:textSize="14sp"
+            android:padding="12dp"
+            android:background="?attr/selectableItemBackground" />
+
+        <TextView
+            android:id="@+id/btn_set"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="SET"
+            android:textColor="@color/white"
+            android:textSize="14sp"
+            android:padding="12dp"
+            android:layout_marginStart="8dp"
+            android:background="?attr/selectableItemBackground" />
+    </LinearLayout>
+
+</LinearLayout>
