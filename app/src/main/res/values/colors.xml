@@ -13,6 +13,7 @@
     <color name="folder_color">#FFCA28</color>
     <color name="coding_purple">#BB86FC</color>
     <color name="coding_purple_dark">#3700B3</color>
+    <color name="accent_blue">#90CAF9</color>
 
     <!-- Theme specific colors -->
     <color name="toolbar_default">#212121</color>

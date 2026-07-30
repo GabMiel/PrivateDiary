@@ -32,11 +32,16 @@
     <string name="folder_prefix">Folder • %1$s</string>
 
     <string name="action_sort">Sort By</string>
+    <string name="sort_az">Name (A-Z)</string>
+    <string name="sort_za">Name (Z-A)</string>
+    <string name="sort_modified">Last Modified</string>
+
     <string name="action_appearance">Appearance</string>
     <string name="action_sync">Sync to Drive</string>
-    <string name="action_auto_sync">Auto-sync Settings</string>
+    <string name="action_auto_sync">Auto-sync</string>
     <string name="auto_sync_enabled">Auto-sync Enabled</string>
     <string name="auto_sync_disabled">Auto-sync Disabled</string>
+    <string name="action_share_app">Share the App</string>
     <string name="action_about">About</string>
 
     <string name="about_title"><b>About Private Diary</b></string>
@@ -50,7 +55,7 @@
     <string name="terms_and_conditions">Terms and Conditions</string>
     <string name="close">Close</string>
 
-    <string name="effective_date">Effective Date: July 30, 2026</string>
+    <string name="effective_date">Effective Date: October 27, 2024</string>
 
     <string name="privacy_policy_section_1_title">1. Local Storage</string>
     <string name="privacy_policy_section_1_body">All your diary entries are stored locally on your device unless you choose to use the Google Drive backup feature.</string>
@@ -67,7 +72,7 @@
     <string name="terms_section_3_body">We provide this app \"as is\" and are not liable for any data loss occurring from device failure or account issues.</string>
 
     <string name="policy_contact_info">If you have any feedback or concern, please contact us at:</string>
-    <string name="policy_email">private.diary@gmail.com</string>
+    <string name="policy_email">support.private.diary@gmail.com</string>
     <string name="policy_developer">Developer: Gabriel Miel</string>
 
     <string name="appearance_default">Default (Grey)</string>
@@ -87,6 +92,6 @@
     <string name="about_version_label">Version %1$s</string>
     <string name="about_contact_label">Feedback &amp; Support</string>
     <string name="about_contact_content">If you have any feedback or concerns, please contact us at:</string>
-    <string name="about_email">private.diary@gmail.com</string>
+    <string name="about_email">support.private.diary@gmail.com</string>
     <string name="about_developer">Developer: Gabriel Miel</string>
 </resources>

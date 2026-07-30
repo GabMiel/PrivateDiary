@@ -1,0 +1,244 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp"
+        android:background="#1A1A1B">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="TEXT STYLES"
+            android:textColor="@color/white"
+            android:textSize="18sp"
+            android:layout_marginBottom="16dp"
+            android:textStyle="bold"
+            android:gravity="center" />
+
+        <!-- Preview Area -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="100dp"
+            android:background="#2C2C2E"
+            android:padding="8dp"
+            android:layout_marginBottom="24dp">
+            <TextView
+                android:id="@+id/tv_preview"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:text="The quick brown fox jumps over the lazy dog."
+                android:gravity="center"
+                android:textColor="@color/white" />
+        </FrameLayout>
+
+        <!-- Font Style -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="FONT FAMILY"
+            android:textColor="#B0B0B0"
+            android:textSize="12sp"
+            android:layout_marginBottom="8dp"
+            android:textStyle="bold" />
+        <RadioGroup
+            android:id="@+id/rg_font_family"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_marginBottom="16dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                <RadioButton android:id="@+id/rb_sans" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Sans" android:textColor="@color/white" android:textSize="12sp" />
+                <RadioButton android:id="@+id/rb_serif" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Serif" android:textColor="@color/white" android:textSize="12sp" />
+                <RadioButton android:id="@+id/rb_mono" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Mono" android:textColor="@color/white" android:textSize="12sp" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                <RadioButton android:id="@+id/rb_casual" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Casual" android:textColor="@color/white" android:textSize="12sp" />
+                <RadioButton android:id="@+id/rb_cursive" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Cursive" android:textColor="@color/white" android:textSize="12sp" />
+                <RadioButton android:id="@+id/rb_condensed" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Cond" android:textColor="@color/white" android:textSize="12sp" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                <RadioButton android:id="@+id/rb_light" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Light" android:textColor="@color/white" android:textSize="12sp" />
+                <RadioButton android:id="@+id/rb_medium" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Medium" android:textColor="@color/white" android:textSize="12sp" />
+                <RadioButton android:id="@+id/rb_black" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Black" android:textColor="@color/white" android:textSize="12sp" />
+            </LinearLayout>
+        </RadioGroup>
+
+        <!-- Font Size -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="FONT SIZE"
+            android:textColor="#B0B0B0"
+            android:textSize="12sp"
+            android:layout_marginBottom="4dp"
+            android:textStyle="bold" />
+        <SeekBar
+            android:id="@+id/sb_font_size"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="20"
+            android:progress="4"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:thumb="@drawable/seek_thumb_pill"
+            android:thumbOffset="4dp"
+            android:tickMark="@drawable/seekbar_tick_mark"
+            android:splitTrack="false" />
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="16dp"
+            android:layout_marginBottom="16dp">
+            <TextView android:id="@+id/lbl_10" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="10" android:textColor="#666666" android:textSize="10sp" app:layout_constraintHorizontal_bias="0.0" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" />
+            <TextView android:id="@+id/lbl_20" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="20" android:textColor="#666666" android:textSize="10sp" app:layout_constraintHorizontal_bias="0.25" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" />
+            <TextView android:id="@+id/lbl_30" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="30" android:textColor="#666666" android:textSize="10sp" app:layout_constraintHorizontal_bias="0.5" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" />
+            <TextView android:id="@+id/lbl_40" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="40" android:textColor="#666666" android:textSize="10sp" app:layout_constraintHorizontal_bias="0.75" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" />
+            <TextView android:id="@+id/lbl_50" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="50" android:textColor="#666666" android:textSize="10sp" app:layout_constraintHorizontal_bias="1.0" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" />
+        </androidx.constraintlayout.widget.ConstraintLayout>
+
+        <!-- Line Spacing -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="LINE SPACING"
+            android:textColor="#B0B0B0"
+            android:textSize="12sp"
+            android:layout_marginBottom="4dp"
+            android:textStyle="bold" />
+        <SeekBar
+            android:id="@+id/sb_line_spacing"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:max="4"
+            android:progress="1"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:thumb="@drawable/seek_thumb_pill"
+            android:thumbOffset="4dp"
+            android:tickMark="@drawable/seekbar_tick_mark"
+            android:splitTrack="false" />
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="16dp"
+            android:layout_marginBottom="16dp">
+            <TextView android:id="@+id/lbl_1_0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="1.0" android:textColor="#666666" android:textSize="10sp" app:layout_constraintHorizontal_bias="0.0" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" />
+            <TextView android:id="@+id/lbl_1_25" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="1.25" android:textColor="#666666" android:textSize="10sp" app:layout_constraintHorizontal_bias="0.25" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" />
+            <TextView android:id="@+id/lbl_1_5" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="1.5" android:textColor="#666666" android:textSize="10sp" app:layout_constraintHorizontal_bias="0.5" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" />
+            <TextView android:id="@+id/lbl_1_75" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="1.75" android:textColor="#666666" android:textSize="10sp" app:layout_constraintHorizontal_bias="0.75" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" />
+            <TextView android:id="@+id/lbl_2_0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="2.0" android:textColor="#666666" android:textSize="10sp" app:layout_constraintHorizontal_bias="1.0" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintTop_toTopOf="parent" />
+        </androidx.constraintlayout.widget.ConstraintLayout>
+
+        <!-- Font Color -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="8dp">
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="FONT COLOR"
+                android:textColor="#B0B0B0"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/btn_toggle_custom"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="CUSTOMIZE"
+                android:textColor="#90CAF9"
+                android:textSize="12sp"
+                android:clickable="true"
+                android:focusable="true"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <GridLayout
+            android:id="@+id/gl_color_presets"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:columnCount="6"
+            android:alignmentMode="alignMargins"
+            android:layout_marginBottom="16dp">
+            <!-- Row 1 -->
+            <FrameLayout android:id="@+id/color_1" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="2dp" android:background="#333333" android:padding="1dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#FF0000"/></FrameLayout>
+            <FrameLayout android:id="@+id/color_2" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="2dp" android:background="#333333" android:padding="1dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#FF4500"/></FrameLayout>
+            <FrameLayout android:id="@+id/color_3" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="2dp" android:background="#333333" android:padding="1dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#FFA500"/></FrameLayout>
+            <FrameLayout android:id="@+id/color_4" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="2dp" android:background="#333333" android:padding="1dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#FFFF00"/></FrameLayout>
+            <FrameLayout android:id="@+id/color_5" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="2dp" android:background="#333333" android:padding="1dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#ADFF2F"/></FrameLayout>
+            <FrameLayout android:id="@+id/color_6" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="2dp" android:background="#333333" android:padding="1dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#00FF00"/></FrameLayout>
+            <!-- Row 2 -->
+            <FrameLayout android:id="@+id/color_7" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="2dp" android:background="#333333" android:padding="1dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#008000"/></FrameLayout>
+            <FrameLayout android:id="@+id/color_8" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="2dp" android:background="#333333" android:padding="1dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#008080"/></FrameLayout>
+            <FrameLayout android:id="@+id/color_9" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="2dp" android:background="#333333" android:padding="1dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#00FFFF"/></FrameLayout>
+            <FrameLayout android:id="@+id/color_10" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="2dp" android:background="#333333" android:padding="1dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#00BFFF"/></FrameLayout>
+            <FrameLayout android:id="@+id/color_11" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="2dp" android:background="#333333" android:padding="1dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#0000FF"/></FrameLayout>
+            <FrameLayout android:id="@+id/color_12" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="2dp" android:background="#333333" android:padding="1dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#4B0082"/></FrameLayout>
+            <!-- Row 3 -->
+            <FrameLayout android:id="@+id/color_13" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="2dp" android:background="#333333" android:padding="1dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#800080"/></FrameLayout>
+            <FrameLayout android:id="@+id/color_14" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="2dp" android:background="#333333" android:padding="1dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#FF00FF"/></FrameLayout>
+            <FrameLayout android:id="@+id/color_15" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="2dp" android:background="#333333" android:padding="1dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#FFC0CB"/></FrameLayout>
+            <FrameLayout android:id="@+id/color_16" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="2dp" android:background="#333333" android:padding="1dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#795548"/></FrameLayout>
+            <FrameLayout android:id="@+id/color_17" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="2dp" android:background="#333333" android:padding="1dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#000000"/></FrameLayout>
+            <FrameLayout android:id="@+id/color_18" android:layout_width="44dp" android:layout_height="44dp" android:layout_margin="2dp" android:background="#333333" android:padding="1dp"><View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#FFFFFF"/></FrameLayout>
+        </GridLayout>
+
+        <!-- Custom Color Section -->
+        <LinearLayout
+            android:id="@+id/layout_custom_color"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone"
+            android:layout_marginBottom="16dp">
+
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="HUE" android:textColor="#B0B0B0" android:textSize="10sp" android:textStyle="bold" />
+            <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="8dp">
+                <View android:id="@+id/v_hue_bg" android:layout_width="match_parent" android:layout_height="24dp" android:layout_gravity="center_vertical" />
+                <SeekBar android:id="@+id/sb_hue" android:layout_width="match_parent" android:layout_height="40dp" android:max="360" android:splitTrack="false" android:progressDrawable="@android:color/transparent" android:thumb="@drawable/seek_thumb_pill" android:thumbOffset="4dp" />
+            </FrameLayout>
+
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="SATURATION" android:textColor="#B0B0B0" android:textSize="10sp" android:textStyle="bold" />
+            <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="8dp">
+                <View android:id="@+id/v_saturation_bg" android:layout_width="match_parent" android:layout_height="24dp" android:layout_gravity="center_vertical" />
+                <SeekBar android:id="@+id/sb_saturation" android:layout_width="match_parent" android:layout_height="40dp" android:max="100" android:splitTrack="false" android:progressDrawable="@android:color/transparent" android:thumb="@drawable/seek_thumb_pill" android:thumbOffset="4dp" />
+            </FrameLayout>
+
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="VALUE" android:textColor="#B0B0B0" android:textSize="10sp" android:textStyle="bold" />
+            <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="8dp">
+                <View android:id="@+id/v_value_bg" android:layout_width="match_parent" android:layout_height="24dp" android:layout_gravity="center_vertical" />
+                <SeekBar android:id="@+id/sb_value" android:layout_width="match_parent" android:layout_height="40dp" android:max="100" android:splitTrack="false" android:progressDrawable="@android:color/transparent" android:thumb="@drawable/seek_thumb_pill" android:thumbOffset="4dp" />
+            </FrameLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="end">
+            <Button
+                android:id="@+id/btn_cancel"
+                style="?attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="CANCEL"
+                android:textColor="@color/white" />
+            <Button
+                android:id="@+id/btn_apply"
+                style="?attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="APPLY"
+                android:textColor="#90CAF9" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

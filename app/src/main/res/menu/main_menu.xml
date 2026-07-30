@@ -24,15 +24,20 @@
                 android:id="@+id/action_sort"
                 android:title="@string/action_sort">
                 <menu>
-                    <item
-                        android:id="@+id/sort_az"
-                        android:title="Name (A-Z)" />
-                    <item
-                        android:id="@+id/sort_za"
-                        android:title="Name (Z-A)" />
-                    <item
-                        android:id="@+id/sort_modified"
-                        android:title="Last Modified" />
+                    <group android:checkableBehavior="single">
+                        <item
+                            android:id="@+id/sort_az"
+                            android:checkable="true"
+                            android:title="@string/sort_az" />
+                        <item
+                            android:id="@+id/sort_za"
+                            android:checkable="true"
+                            android:title="@string/sort_za" />
+                        <item
+                            android:id="@+id/sort_modified"
+                            android:checkable="true"
+                            android:title="@string/sort_modified" />
+                    </group>
                 </menu>
             </item>
             <item
@@ -49,6 +54,9 @@
             <item
                 android:id="@+id/action_sync"
                 android:title="@string/action_sync" />
+            <item
+                android:id="@+id/action_share_app"
+                android:title="@string/action_share_app" />
             <item
                 android:id="@+id/action_about"
                 android:title="@string/action_about" />

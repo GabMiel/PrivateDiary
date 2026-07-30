@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.text.Editable
@@ -12,7 +13,13 @@ import android.util.TypedValue
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.widget.Button
 import android.widget.EditText
+import android.widget.GridLayout
+import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
@@ -32,6 +39,7 @@ import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.api.client.googleapis.extensions.android.gms.auth.GoogleAccountCredential
 import com.google.api.client.http.ByteArrayContent
+import com.google.api.client.http.FileContent
 import com.google.api.client.http.javanet.NetHttpTransport
 import com.google.api.client.json.gson.GsonFactory
 import com.google.api.services.drive.Drive
@@ -41,11 +49,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Collections
 import java.util.Date
 import java.util.Locale
 import java.util.Stack
+import java.util.UUID
 
 class EditEntryActivity : AppCompatActivity() {
 
@@ -65,7 +75,6 @@ class EditEntryActivity : AppCompatActivity() {
     
     private var saveJob: Job? = null
     private var isInitializing = true
-    private var isAuthenticated = false
 
     private val undoStack = Stack<String>()
     private val redoStack = Stack<String>()
@@ -73,8 +82,31 @@ class EditEntryActivity : AppCompatActivity() {
 
     private val photoPickerLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         uri?.let {
-            etContent.text.append("\n![Image]($it)\n")
-            Toast.makeText(this, "Photo added", Toast.LENGTH_SHORT).show()
+            lifecycleScope.launch(Dispatchers.IO) {
+                val localUri = saveImageToInternalStorage(it)
+                if (localUri != null) {
+                    launch(Dispatchers.Main) {
+                        etContent.text.append("\n![Image]($localUri)\n")
+                        Toast.makeText(this@EditEntryActivity, "Photo added", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun saveImageToInternalStorage(uri: Uri): String? {
+        return try {
+            val inputStream = contentResolver.openInputStream(uri) ?: return null
+            val mediaDir = java.io.File(filesDir, "media").apply { if (!exists()) mkdirs() }
+            val fileName = "img_${UUID.randomUUID()}.jpg"
+            val file = java.io.File(mediaDir, fileName)
+            FileOutputStream(file).use { outputStream ->
+                inputStream.copyTo(outputStream)
+            }
+            file.absolutePath
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
         }
     }
 
@@ -135,17 +167,12 @@ class EditEntryActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
-        if (prefs.getBoolean("biometric_lock", false) && !isAuthenticated) {
+        if (prefs.getBoolean("biometric_lock", false) && !MainActivity.isAuthenticated) {
             mainLayout.visibility = View.GONE
             showBiometricPrompt()
         } else {
             mainLayout.visibility = View.VISIBLE
         }
-    }
-
-    override fun onStop() {
-        super.onStop()
-        isAuthenticated = false
     }
 
     private fun showBiometricPrompt() {
@@ -159,7 +186,7 @@ class EditEntryActivity : AppCompatActivity() {
 
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     super.onAuthenticationSucceeded(result)
-                    isAuthenticated = true
+                    MainActivity.isAuthenticated = true
                     mainLayout.visibility = View.VISIBLE
                 }
 
@@ -198,6 +225,12 @@ class EditEntryActivity : AppCompatActivity() {
         etContent.typeface = when (fontStyle) {
             "SERIF" -> Typeface.SERIF
             "MONOSPACE" -> Typeface.MONOSPACE
+            "CASUAL" -> Typeface.create("casual", Typeface.NORMAL)
+            "CURSIVE" -> Typeface.create("cursive", Typeface.NORMAL)
+            "CONDENSED" -> Typeface.create("sans-serif-condensed", Typeface.NORMAL)
+            "LIGHT" -> Typeface.create("sans-serif-light", Typeface.NORMAL)
+            "MEDIUM" -> Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            "BLACK" -> Typeface.create("sans-serif-black", Typeface.NORMAL)
             else -> Typeface.SANS_SERIF
         }
     }
@@ -261,61 +294,181 @@ class EditEntryActivity : AppCompatActivity() {
     }
 
     private fun showStylesModal() {
-        val options = arrayOf("Font Style", "Font Size", "Font Color", "Line Spacing")
-        AlertDialog.Builder(this).setTitle("Styles").setItems(options) { _, which ->
-            when (which) {
-                0 -> showFontStylePicker()
-                1 -> showFontSizePicker()
-                2 -> showFontColorPicker()
-                3 -> showLineSpacingPicker()
+        val dialogView = layoutInflater.inflate(R.layout.dialog_styles, null)
+        val dialog = AlertDialog.Builder(this).setView(dialogView).create()
+
+        val tvPreview = dialogView.findViewById<TextView>(R.id.tv_preview)
+        val rgFontFamily = dialogView.findViewById<RadioGroup>(R.id.rg_font_family)
+        val sbFontSize = dialogView.findViewById<SeekBar>(R.id.sb_font_size)
+        val sbLineSpacing = dialogView.findViewById<SeekBar>(R.id.sb_line_spacing)
+        
+        val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
+        var currentFontSize = prefs.getFloat("font_size", 18f)
+        var currentFontColor = prefs.getInt("font_color", Color.WHITE)
+        var currentLineSpacing = prefs.getFloat("line_spacing", 1.2f)
+        var currentFontStyle = prefs.getString("font_style", "SANS_SERIF")
+
+        val hsv = FloatArray(3)
+        Color.colorToHSV(currentFontColor, hsv)
+
+        fun updateGradients() {
+            val vHueBg = dialogView.findViewById<View>(R.id.v_hue_bg)
+            val vSatBg = dialogView.findViewById<View>(R.id.v_saturation_bg)
+            val vValBg = dialogView.findViewById<View>(R.id.v_value_bg)
+            
+            val radius = 8f
+            vHueBg.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, 
+                intArrayOf(Color.RED, Color.YELLOW, Color.GREEN, Color.CYAN, Color.BLUE, Color.MAGENTA, Color.RED)).apply { cornerRadius = radius }
+            vSatBg.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, 
+                intArrayOf(Color.WHITE, Color.HSVToColor(floatArrayOf(hsv[0], 1f, 1f)))).apply { cornerRadius = radius }
+            vValBg.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, 
+                intArrayOf(Color.BLACK, Color.HSVToColor(floatArrayOf(hsv[0], 1f, 1f)))).apply { cornerRadius = radius }
+        }
+
+        fun updatePreview() {
+            tvPreview.setTextSize(TypedValue.COMPLEX_UNIT_SP, currentFontSize)
+            tvPreview.setTextColor(currentFontColor)
+            tvPreview.setLineSpacing(0f, currentLineSpacing)
+            tvPreview.typeface = when (currentFontStyle) {
+                "SERIF" -> Typeface.SERIF
+                "MONOSPACE" -> Typeface.MONOSPACE
+                "CASUAL" -> Typeface.create("casual", Typeface.NORMAL)
+                "CURSIVE" -> Typeface.create("cursive", Typeface.NORMAL)
+                "CONDENSED" -> Typeface.create("sans-serif-condensed", Typeface.NORMAL)
+                "LIGHT" -> Typeface.create("sans-serif-light", Typeface.NORMAL)
+                "MEDIUM" -> Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                "BLACK" -> Typeface.create("sans-serif-black", Typeface.NORMAL)
+                else -> Typeface.SANS_SERIF
             }
-        }.show()
-    }
+            sbFontSize.progressTintList = android.content.res.ColorStateList.valueOf(currentFontColor)
+            sbLineSpacing.progressTintList = android.content.res.ColorStateList.valueOf(currentFontColor)
+            updateGradients()
+        }
 
-    private fun showFontStylePicker() {
-        val styles = arrayOf("Sans Serif", "Serif", "Monospace")
-        val values = arrayOf("SANS_SERIF", "SERIF", "MONOSPACE")
-        AlertDialog.Builder(this).setTitle("Font Style").setItems(styles) { _, i ->
-            getSharedPreferences("settings", Context.MODE_PRIVATE).edit { putString("font_style", values[i]) }
+        when (currentFontStyle) {
+            "SERIF" -> dialogView.findViewById<RadioButton>(R.id.rb_serif).isChecked = true
+            "MONOSPACE" -> dialogView.findViewById<RadioButton>(R.id.rb_mono).isChecked = true
+            "CASUAL" -> dialogView.findViewById<RadioButton>(R.id.rb_casual).isChecked = true
+            "CURSIVE" -> dialogView.findViewById<RadioButton>(R.id.rb_cursive).isChecked = true
+            "CONDENSED" -> dialogView.findViewById<RadioButton>(R.id.rb_condensed).isChecked = true
+            "LIGHT" -> dialogView.findViewById<RadioButton>(R.id.rb_light).isChecked = true
+            "MEDIUM" -> dialogView.findViewById<RadioButton>(R.id.rb_medium).isChecked = true
+            "BLACK" -> dialogView.findViewById<RadioButton>(R.id.rb_black).isChecked = true
+            else -> dialogView.findViewById<RadioButton>(R.id.rb_sans).isChecked = true
+        }
+        rgFontFamily.setOnCheckedChangeListener { _, checkedId ->
+            currentFontStyle = when (checkedId) {
+                R.id.rb_serif -> "SERIF"
+                R.id.rb_mono -> "MONOSPACE"
+                R.id.rb_casual -> "CASUAL"
+                R.id.rb_cursive -> "CURSIVE"
+                R.id.rb_condensed -> "CONDENSED"
+                R.id.rb_light -> "LIGHT"
+                R.id.rb_medium -> "MEDIUM"
+                R.id.rb_black -> "BLACK"
+                else -> "SANS_SERIF"
+            }
+            updatePreview()
+        }
+
+        // Font Size: 10-50 in steps of 2 -> max=20. Formula: 10 + progress*2
+        sbFontSize.max = 20
+        sbFontSize.progress = ((currentFontSize - 10) / 2).toInt().coerceIn(0, 20)
+        sbFontSize.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: SeekBar?, p: Int, f: Boolean) { 
+                currentFontSize = (10 + (p * 2)).toFloat()
+                updatePreview() 
+            }
+            override fun onStartTrackingTouch(s: SeekBar?) {}
+            override fun onStopTrackingTouch(s: SeekBar?) {}
+        })
+
+        // Line Spacing: 1.0-2.0 in steps of 0.25 -> max=4. Formula: 1.0 + progress*0.25
+        sbLineSpacing.max = 4
+        sbLineSpacing.progress = ((currentLineSpacing - 1.0f) / 0.25f).toInt().coerceIn(0, 4)
+        sbLineSpacing.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: SeekBar?, p: Int, f: Boolean) { 
+                currentLineSpacing = 1.0f + (p * 0.25f)
+                updatePreview() 
+            }
+            override fun onStartTrackingTouch(s: SeekBar?) {}
+            override fun onStopTrackingTouch(s: SeekBar?) {}
+        })
+
+        val colorIds = listOf(
+            R.id.color_1 to "#FF0000", R.id.color_2 to "#FF4500", R.id.color_3 to "#FFA500",
+            R.id.color_4 to "#FFFF00", R.id.color_5 to "#ADFF2F", R.id.color_6 to "#00FF00",
+            R.id.color_7 to "#008000", R.id.color_8 to "#008080", R.id.color_9 to "#00FFFF",
+            R.id.color_10 to "#00BFFF", R.id.color_11 to "#0000FF", R.id.color_12 to "#4B0082",
+            R.id.color_13 to "#800080", R.id.color_14 to "#FF00FF", R.id.color_15 to "#FFC0CB",
+            R.id.color_16 to "#795548", R.id.color_17 to "#000000", R.id.color_18 to "#FFFFFF"
+        )
+        colorIds.forEach { (viewId, colorHex) ->
+            dialogView.findViewById<View>(viewId).setOnClickListener {
+                currentFontColor = colorHex.toColorInt()
+                Color.colorToHSV(currentFontColor, hsv)
+                updatePreview()
+            }
+        }
+
+        val btnToggle = dialogView.findViewById<TextView>(R.id.btn_toggle_custom)
+        val layoutCustom = dialogView.findViewById<LinearLayout>(R.id.layout_custom_color)
+        btnToggle.setOnClickListener {
+            if (layoutCustom.visibility == View.GONE) {
+                layoutCustom.visibility = View.VISIBLE
+                btnToggle.text = "SUGGESTIONS"
+                dialogView.findViewById<GridLayout>(R.id.gl_color_presets).visibility = View.GONE
+            } else {
+                layoutCustom.visibility = View.GONE
+                btnToggle.text = "CUSTOMIZE"
+                dialogView.findViewById<GridLayout>(R.id.gl_color_presets).visibility = View.VISIBLE
+            }
+        }
+
+        val sbHue = dialogView.findViewById<SeekBar>(R.id.sb_hue)
+        val sbSat = dialogView.findViewById<SeekBar>(R.id.sb_saturation)
+        val sbVal = dialogView.findViewById<SeekBar>(R.id.sb_value)
+        sbHue.progress = hsv[0].toInt(); sbSat.progress = (hsv[1] * 100).toInt(); sbVal.progress = (hsv[2] * 100).toInt()
+        
+        val hsvListener = object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: SeekBar?, p: Int, f: Boolean) {
+                if (f) {
+                    when (s?.id) {
+                        R.id.sb_hue -> hsv[0] = p.toFloat()
+                        R.id.sb_saturation -> hsv[1] = p / 100f
+                        R.id.sb_value -> hsv[2] = p / 100f
+                    }
+                    currentFontColor = Color.HSVToColor(hsv)
+                    updatePreview()
+                }
+            }
+            override fun onStartTrackingTouch(s: SeekBar?) {}
+            override fun onStopTrackingTouch(s: SeekBar?) {}
+        }
+        sbHue.setOnSeekBarChangeListener(hsvListener); sbSat.setOnSeekBarChangeListener(hsvListener); sbVal.setOnSeekBarChangeListener(hsvListener)
+
+        updatePreview()
+
+        dialogView.findViewById<Button>(R.id.btn_cancel).setOnClickListener { dialog.dismiss() }
+        dialogView.findViewById<Button>(R.id.btn_apply).setOnClickListener {
+            prefs.edit {
+                putFloat("font_size", currentFontSize)
+                putInt("font_color", currentFontColor)
+                putFloat("line_spacing", currentLineSpacing)
+                putString("font_style", currentFontStyle)
+            }
             applyTextPreferences()
-        }.show()
-    }
-
-    private fun showFontSizePicker() {
-        val sizes = arrayOf("Small", "Normal", "Large", "Huge")
-        val values = floatArrayOf(14f, 18f, 24f, 32f)
-        AlertDialog.Builder(this).setTitle("Font Size").setItems(sizes) { _, i ->
-            etContent.setTextSize(TypedValue.COMPLEX_UNIT_SP, values[i])
-            getSharedPreferences("settings", Context.MODE_PRIVATE).edit { putFloat("font_size", values[i]) }
-        }.show()
-    }
-
-    private fun showFontColorPicker() {
-        val names = arrayOf("White", "Light Gray", "Yellowish", "Soft Blue")
-        val colors = intArrayOf(Color.WHITE, Color.LTGRAY, "#FFF9C4".toColorInt(), "#BBDEFB".toColorInt())
-        AlertDialog.Builder(this).setTitle("Font Color").setItems(names) { _, i ->
-            etContent.setTextColor(colors[i])
-            getSharedPreferences("settings", Context.MODE_PRIVATE).edit { putInt("font_color", colors[i]) }
-        }.show()
-    }
-
-    private fun showLineSpacingPicker() {
-        val names = arrayOf("Tight", "Normal", "Relaxed")
-        val values = floatArrayOf(1.0f, 1.2f, 1.6f)
-        AlertDialog.Builder(this).setTitle("Line Spacing").setItems(names) { _, i ->
-            etContent.setLineSpacing(0f, values[i])
-            getSharedPreferences("settings", Context.MODE_PRIVATE).edit { putFloat("line_spacing", values[i]) }
-        }.show()
+            dialog.dismiss()
+        }
+        dialog.show()
     }
 
     private fun showWordCountModal() {
         val text = etContent.text.toString()
         val words = if (text.isBlank()) 0 else text.trim().split("\\s+".toRegex()).size
-        val charsWithSpaces = text.length
-        val charsNoSpaces = text.replace("\\s".toRegex(), "").length
         val readingTime = if (words == 0) 0 else Math.max(1, words / 200)
-        val stats = "Words: $words\nCharacters (no spaces): $charsNoSpaces\nCharacters (with spaces): $charsWithSpaces\nEst. Reading Time: $readingTime min"
-        AlertDialog.Builder(this).setTitle("Statistics").setMessage(stats).setPositiveButton("OK", null).show()
+        val stats = "Words: $words\nCharacters: ${text.length}\nEst. Reading Time: $readingTime min"
+        AlertDialog.Builder(this).setTitle("STATISTICS").setMessage(stats).setPositiveButton("OK", null).show()
     }
 
     private fun shareEntry() {
@@ -387,12 +540,14 @@ class EditEntryActivity : AppCompatActivity() {
             try {
                 val service = getDriveService(account)
                 val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
-                var parentDriveId = prefs.getString("drive_folder_id", null)
+                val rootId = prefs.getString("drive_folder_id", null) ?: return@launch
+                var parentDriveId = rootId
                 if (entry.parentId != null) {
                     val parentEntry = database.diaryDao().getEntryById(entry.parentId)
                     if (parentEntry?.driveFileId != null) parentDriveId = parentEntry.driveFileId
                 }
-                if (parentDriveId == null) return@launch
+                val mediaFolderId = getOrCreateMediaFolder(service, rootId)
+                syncImagesInContent(service, entry.content, mediaFolderId)
                 val content = ByteArrayContent.fromString("text/plain", entry.content)
                 var currentDriveId = entry.driveFileId
                 if (currentDriveId != null) service.files().update(currentDriveId, null, content).execute()
@@ -404,6 +559,30 @@ class EditEntryActivity : AppCompatActivity() {
                     database.diaryDao().insertEntry(entry.copy(driveFileId = currentDriveId))
                 }
             } catch (e: Exception) { e.printStackTrace() }
+        }
+    }
+
+    private fun getOrCreateMediaFolder(service: Drive, rootId: String): String {
+        val q = "name = '.media' and '$rootId' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false"
+        val existing = service.files().list().setQ(q).setFields("files(id)").execute().files
+        return if (existing.isNotEmpty()) existing[0].id
+        else {
+            val folderMetadata = File().apply { name = ".media"; mimeType = "application/vnd.google-apps.folder"; parents = listOf(rootId) }
+            service.files().create(folderMetadata).setFields("id").execute().id
+        }
+    }
+
+    private fun syncImagesInContent(service: Drive, content: String, mediaFolderId: String) {
+        "!\\[Image\\]\\((.*?)\\)".toRegex().findAll(content).forEach { match ->
+            val localPath = match.groups[1]?.value ?: return@forEach
+            val file = java.io.File(localPath)
+            if (file.exists()) {
+                val q = "name = '${file.name}' and '$mediaFolderId' in parents and trashed = false"
+                if (service.files().list().setQ(q).setFields("files(id)").execute().files.isEmpty()) {
+                    val metadata = File().apply { name = file.name; parents = listOf(mediaFolderId) }
+                    service.files().create(metadata, FileContent("image/jpeg", file)).execute()
+                }
+            }
         }
     }
 

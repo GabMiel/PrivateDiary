@@ -16,11 +16,8 @@
                 android:id="@+id/action_redo"
                 android:title="Redo" />
             <item
-                android:id="@+id/action_change_color"
-                android:title="Change Note Color" />
-            <item
                 android:id="@+id/action_styles"
-                android:title="Styles (Font/Size)" />
+                android:title="Styles" />
             <item
                 android:id="@+id/action_word_count"
                 android:title="Word Count" />

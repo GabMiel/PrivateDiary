@@ -9,10 +9,12 @@
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Select Color"
+        android:text="SELECT COLOR"
         android:textColor="@color/white"
-        android:textSize="20sp"
-        android:layout_marginBottom="16dp" />
+        android:textSize="18sp"
+        android:textStyle="bold"
+        android:layout_marginBottom="24dp"
+        android:gravity="center" />
 
     <TextView
         android:layout_width="match_parent"
@@ -24,23 +26,26 @@
 
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="24dp">
+        android:layout_height="80dp"
+        android:layout_marginBottom="16dp">
         <View
             android:id="@+id/v_hue_bg"
             android:layout_width="match_parent"
             android:layout_height="40dp"
-            android:layout_gravity="center_vertical" />
+            android:layout_gravity="top"
+            android:layout_marginTop="8dp" />
         <SeekBar
             android:id="@+id/sb_hue"
             android:layout_width="match_parent"
-            android:layout_height="60dp"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:layout_marginBottom="4dp"
             android:max="360"
             android:splitTrack="false"
-            android:thumb="@drawable/ic_color_picker_thumb"
-            android:thumbOffset="12dp"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
+            android:thumb="@drawable/ic_color_pointer"
+            android:thumbOffset="10dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
             android:progressDrawable="@android:color/transparent" />
     </FrameLayout>
 
@@ -54,23 +59,26 @@
 
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="24dp">
+        android:layout_height="80dp"
+        android:layout_marginBottom="16dp">
         <View
             android:id="@+id/v_saturation_bg"
             android:layout_width="match_parent"
             android:layout_height="40dp"
-            android:layout_gravity="center_vertical" />
+            android:layout_gravity="top"
+            android:layout_marginTop="8dp" />
         <SeekBar
             android:id="@+id/sb_saturation"
             android:layout_width="match_parent"
-            android:layout_height="60dp"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:layout_marginBottom="4dp"
             android:max="100"
             android:splitTrack="false"
-            android:thumb="@drawable/ic_color_picker_thumb"
-            android:thumbOffset="12dp"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
+            android:thumb="@drawable/ic_color_pointer"
+            android:thumbOffset="10dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
             android:progressDrawable="@android:color/transparent" />
     </FrameLayout>
 
@@ -84,23 +92,26 @@
 
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="32dp">
+        android:layout_height="80dp"
+        android:layout_marginBottom="24dp">
         <View
             android:id="@+id/v_value_bg"
             android:layout_width="match_parent"
             android:layout_height="40dp"
-            android:layout_gravity="center_vertical" />
+            android:layout_gravity="top"
+            android:layout_marginTop="8dp" />
         <SeekBar
             android:id="@+id/sb_value"
             android:layout_width="match_parent"
-            android:layout_height="60dp"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:layout_marginBottom="4dp"
             android:max="100"
             android:splitTrack="false"
-            android:thumb="@drawable/ic_color_picker_thumb"
-            android:thumbOffset="12dp"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
+            android:thumb="@drawable/ic_color_pointer"
+            android:thumbOffset="10dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
             android:progressDrawable="@android:color/transparent" />
     </FrameLayout>
 
@@ -113,9 +124,10 @@
             android:id="@+id/btn_suggestions"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Suggestions"
+            android:text="SUGGESTIONS"
             android:textColor="#90CAF9"
-            android:textSize="16sp"
+            android:textSize="12sp"
+            android:textStyle="bold"
             android:layout_centerVertical="true"
             android:clickable="true"
             android:focusable="true"
@@ -125,9 +137,10 @@
             android:id="@+id/tv_chosen_label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Chosen Color"
-            android:textColor="@color/white"
-            android:textSize="16sp"
+            android:text="CHOSEN COLOR"
+            android:textColor="#B0B0B0"
+            android:textSize="12sp"
+            android:textStyle="bold"
             android:layout_toStartOf="@id/v_color_preview_container"
             android:layout_marginEnd="12dp"
             android:layout_centerVertical="true" />
@@ -161,6 +174,7 @@
             android:textColor="@color/white"
             android:textSize="14sp"
             android:padding="12dp"
+            android:textStyle="bold"
             android:background="?attr/selectableItemBackground" />
 
         <TextView
@@ -168,10 +182,11 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="SET"
-            android:textColor="@color/white"
+            android:textColor="#90CAF9"
             android:textSize="14sp"
             android:padding="12dp"
             android:layout_marginStart="8dp"
+            android:textStyle="bold"
             android:background="?attr/selectableItemBackground" />
     </LinearLayout>
 
