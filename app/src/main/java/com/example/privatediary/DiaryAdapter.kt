@@ -48,9 +48,9 @@ class DiaryAdapter(
             tvSubtitle.text = "$dateStr • $timeStr"
             
             if (entry.isFolder) {
-                ivIcon.setImageResource(android.R.drawable.ic_menu_view)
+                ivIcon.setImageResource(R.drawable.ic_folder)
             } else {
-                ivIcon.setImageResource(android.R.drawable.ic_menu_edit)
+                ivIcon.setImageResource(R.drawable.ic_document)
             }
             
             ivIcon.setColorFilter(entry.color)

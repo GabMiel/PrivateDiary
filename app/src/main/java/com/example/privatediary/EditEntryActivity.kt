@@ -2,13 +2,18 @@ package com.example.privatediary
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.text.Editable
+import android.text.Spannable
+import android.text.SpannableStringBuilder
 import android.text.TextWatcher
+import android.text.style.ImageSpan
 import android.util.TypedValue
 import android.view.Menu
 import android.view.MenuItem
@@ -64,6 +69,7 @@ class EditEntryActivity : AppCompatActivity() {
     private var parentId: Int? = null
     private var originalTimestamp: Long? = null
     private var driveFileId: String? = null
+    private var entryColor: Int = Color.WHITE
     
     private lateinit var etTitle: EditText
     private lateinit var etContent: EditText
@@ -87,6 +93,7 @@ class EditEntryActivity : AppCompatActivity() {
                 if (localUri != null) {
                     launch(Dispatchers.Main) {
                         etContent.text.append("\n![Image]($localUri)\n")
+                        renderImages()
                         Toast.makeText(this@EditEntryActivity, "Photo added", Toast.LENGTH_SHORT).show()
                     }
                 }
@@ -146,8 +153,10 @@ class EditEntryActivity : AppCompatActivity() {
                 database.diaryDao().getEntryById(entryId)?.let { entry ->
                     originalTimestamp = entry.timestamp
                     driveFileId = entry.driveFileId
+                    entryColor = entry.color
                     etTitle.setText(entry.title)
                     etContent.setText(entry.content)
+                    etContent.post { renderImages() }
                     undoStack.push(entry.content)
                     updateCounts(entry.content)
                     updateDateDisplay(entry.timestamp)
@@ -162,6 +171,71 @@ class EditEntryActivity : AppCompatActivity() {
             updateDateDisplay(System.currentTimeMillis())
             setupAutoSave()
         }
+    }
+
+    private fun renderImages() {
+        if (etContent.width <= 0) {
+            etContent.post { renderImages() }
+            return
+        }
+
+        val text = etContent.text.toString()
+        val spannable = SpannableStringBuilder(text)
+        val regex = "!\\[Image\\]\\((.*?)\\)".toRegex()
+        
+        val maxWidth = etContent.width - etContent.paddingLeft - etContent.paddingRight
+        if (maxWidth <= 0) return
+
+        regex.findAll(text).forEach { match ->
+            val path = match.groups[1]?.value ?: return@forEach
+            val file = java.io.File(path)
+            if (file.exists()) {
+                try {
+                    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeFile(path, options)
+                    
+                    val outWidth = options.outWidth
+                    val outHeight = options.outHeight
+                    
+                    if (outWidth > 0 && outHeight > 0) {
+                        val ratio = outHeight.toFloat() / outWidth.toFloat()
+                        val targetHeight = (maxWidth * ratio).toInt()
+                        
+                        val sampledOptions = BitmapFactory.Options().apply {
+                            inSampleSize = calculateInSampleSize(options, maxWidth, targetHeight)
+                        }
+                        val bitmap = BitmapFactory.decodeFile(path, sampledOptions)
+                        
+                        if (bitmap != null) {
+                            val scaledBitmap = Bitmap.createScaledBitmap(bitmap, maxWidth, targetHeight, true)
+                            val span = ImageSpan(this, scaledBitmap)
+                            spannable.setSpan(span, match.range.first, match.range.last + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                        }
+                    }
+                } catch (e: Exception) { e.printStackTrace() }
+            }
+        }
+        
+        val selectionStart = etContent.selectionStart
+        val selectionEnd = etContent.selectionEnd
+        
+        isInitializing = true
+        etContent.setText(spannable)
+        etContent.setSelection(selectionStart.coerceAtMost(spannable.length), selectionEnd.coerceAtMost(spannable.length))
+        isInitializing = false
+    }
+
+    private fun calculateInSampleSize(options: BitmapFactory.Options, reqWidth: Int, reqHeight: Int): Int {
+        val (height: Int, width: Int) = options.run { outHeight to outWidth }
+        var inSampleSize = 1
+        if (height > reqHeight || width > reqWidth) {
+            val halfHeight: Int = height / 2
+            val halfWidth: Int = width / 2
+            while (halfHeight / inSampleSize >= reqHeight && halfWidth / inSampleSize >= reqWidth) {
+                inSampleSize *= 2
+            }
+        }
+        return inSampleSize
     }
 
     override fun onResume() {
@@ -276,6 +350,7 @@ class EditEntryActivity : AppCompatActivity() {
             val previousText = undoStack.peek()
             etContent.setText(previousText)
             etContent.setSelection(previousText.length)
+            renderImages()
             updateCounts(previousText)
             isUndoingOrRedoing = false
         } else Toast.makeText(this, "Nothing to undo", Toast.LENGTH_SHORT).show()
@@ -288,6 +363,7 @@ class EditEntryActivity : AppCompatActivity() {
             undoStack.push(textToRedo)
             etContent.setText(textToRedo)
             etContent.setSelection(textToRedo.length)
+            renderImages()
             updateCounts(textToRedo)
             isUndoingOrRedoing = false
         } else Toast.makeText(this, "Nothing to redo", Toast.LENGTH_SHORT).show()
@@ -298,7 +374,6 @@ class EditEntryActivity : AppCompatActivity() {
         val dialog = AlertDialog.Builder(this).setView(dialogView).create()
 
         val tvPreview = dialogView.findViewById<TextView>(R.id.tv_preview)
-        val rgFontFamily = dialogView.findViewById<RadioGroup>(R.id.rg_font_family)
         val sbFontSize = dialogView.findViewById<SeekBar>(R.id.sb_font_size)
         val sbLineSpacing = dialogView.findViewById<SeekBar>(R.id.sb_line_spacing)
         
@@ -340,35 +415,31 @@ class EditEntryActivity : AppCompatActivity() {
                 "BLACK" -> Typeface.create("sans-serif-black", Typeface.NORMAL)
                 else -> Typeface.SANS_SERIF
             }
-            sbFontSize.progressTintList = android.content.res.ColorStateList.valueOf(currentFontColor)
-            sbLineSpacing.progressTintList = android.content.res.ColorStateList.valueOf(currentFontColor)
+            sbFontSize.thumbTintList = android.content.res.ColorStateList.valueOf(currentFontColor)
+            sbLineSpacing.thumbTintList = android.content.res.ColorStateList.valueOf(currentFontColor)
             updateGradients()
         }
 
-        when (currentFontStyle) {
-            "SERIF" -> dialogView.findViewById<RadioButton>(R.id.rb_serif).isChecked = true
-            "MONOSPACE" -> dialogView.findViewById<RadioButton>(R.id.rb_mono).isChecked = true
-            "CASUAL" -> dialogView.findViewById<RadioButton>(R.id.rb_casual).isChecked = true
-            "CURSIVE" -> dialogView.findViewById<RadioButton>(R.id.rb_cursive).isChecked = true
-            "CONDENSED" -> dialogView.findViewById<RadioButton>(R.id.rb_condensed).isChecked = true
-            "LIGHT" -> dialogView.findViewById<RadioButton>(R.id.rb_light).isChecked = true
-            "MEDIUM" -> dialogView.findViewById<RadioButton>(R.id.rb_medium).isChecked = true
-            "BLACK" -> dialogView.findViewById<RadioButton>(R.id.rb_black).isChecked = true
-            else -> dialogView.findViewById<RadioButton>(R.id.rb_sans).isChecked = true
-        }
-        rgFontFamily.setOnCheckedChangeListener { _, checkedId ->
-            currentFontStyle = when (checkedId) {
-                R.id.rb_serif -> "SERIF"
-                R.id.rb_mono -> "MONOSPACE"
-                R.id.rb_casual -> "CASUAL"
-                R.id.rb_cursive -> "CURSIVE"
-                R.id.rb_condensed -> "CONDENSED"
-                R.id.rb_light -> "LIGHT"
-                R.id.rb_medium -> "MEDIUM"
-                R.id.rb_black -> "BLACK"
-                else -> "SANS_SERIF"
+        val fontButtons = mapOf(
+            R.id.rb_sans to "SANS_SERIF",
+            R.id.rb_serif to "SERIF",
+            R.id.rb_mono to "MONOSPACE",
+            R.id.rb_casual to "CASUAL",
+            R.id.rb_cursive to "CURSIVE",
+            R.id.rb_condensed to "CONDENSED",
+            R.id.rb_light to "LIGHT",
+            R.id.rb_medium to "MEDIUM",
+            R.id.rb_black to "BLACK"
+        )
+
+        fontButtons.keys.forEach { rbId ->
+            val rb = dialogView.findViewById<RadioButton>(rbId)
+            rb.isChecked = fontButtons[rbId] == currentFontStyle
+            rb.setOnClickListener {
+                fontButtons.keys.forEach { id -> dialogView.findViewById<RadioButton>(id).isChecked = (id == rbId) }
+                currentFontStyle = fontButtons[rbId]!!
+                updatePreview()
             }
-            updatePreview()
         }
 
         // Font Size: 10-50 in steps of 2 -> max=20. Formula: 10 + progress*2
@@ -526,6 +597,7 @@ class EditEntryActivity : AppCompatActivity() {
             id = if (entryId != -1) entryId else 0,
             title = title, content = content, isFolder = false,
             parentId = parentId, timestamp = originalTimestamp ?: System.currentTimeMillis(),
+            color = entryColor,
             driveFileId = driveFileId
         )
         val id = database.diaryDao().insertEntry(entry)

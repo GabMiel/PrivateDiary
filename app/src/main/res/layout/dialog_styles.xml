@@ -46,12 +46,8 @@
             android:textSize="12sp"
             android:layout_marginBottom="8dp"
             android:textStyle="bold" />
-        <RadioGroup
-            android:id="@+id/rg_font_family"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:layout_marginBottom="16dp">
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginBottom="16dp">
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
                 <RadioButton android:id="@+id/rb_sans" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Sans" android:textColor="@color/white" android:textSize="12sp" />
                 <RadioButton android:id="@+id/rb_serif" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Serif" android:textColor="@color/white" android:textSize="12sp" />
@@ -67,7 +63,7 @@
                 <RadioButton android:id="@+id/rb_medium" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Medium" android:textColor="@color/white" android:textSize="12sp" />
                 <RadioButton android:id="@+id/rb_black" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Black" android:textColor="@color/white" android:textSize="12sp" />
             </LinearLayout>
-        </RadioGroup>
+        </LinearLayout>
 
         <!-- Font Size -->
         <TextView
@@ -81,14 +77,13 @@
         <SeekBar
             android:id="@+id/sb_font_size"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="48dp"
             android:max="20"
             android:progress="4"
             android:paddingStart="16dp"
             android:paddingEnd="16dp"
-            android:thumb="@drawable/seek_thumb_pill"
-            android:thumbOffset="4dp"
-            android:tickMark="@drawable/seekbar_tick_mark"
+            android:thumb="@drawable/ic_pointer_up"
+            android:thumbOffset="10dp"
             android:splitTrack="false" />
         <androidx.constraintlayout.widget.ConstraintLayout
             android:layout_width="match_parent"
@@ -114,14 +109,13 @@
         <SeekBar
             android:id="@+id/sb_line_spacing"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="48dp"
             android:max="4"
             android:progress="1"
             android:paddingStart="16dp"
             android:paddingEnd="16dp"
-            android:thumb="@drawable/seek_thumb_pill"
-            android:thumbOffset="4dp"
-            android:tickMark="@drawable/seekbar_tick_mark"
+            android:thumb="@drawable/ic_pointer_up"
+            android:thumbOffset="10dp"
             android:splitTrack="false" />
         <androidx.constraintlayout.widget.ConstraintLayout
             android:layout_width="match_parent"
@@ -204,19 +198,19 @@
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="HUE" android:textColor="#B0B0B0" android:textSize="10sp" android:textStyle="bold" />
             <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="8dp">
                 <View android:id="@+id/v_hue_bg" android:layout_width="match_parent" android:layout_height="24dp" android:layout_gravity="center_vertical" />
-                <SeekBar android:id="@+id/sb_hue" android:layout_width="match_parent" android:layout_height="40dp" android:max="360" android:splitTrack="false" android:progressDrawable="@android:color/transparent" android:thumb="@drawable/seek_thumb_pill" android:thumbOffset="4dp" />
+                <SeekBar android:id="@+id/sb_hue" android:layout_width="match_parent" android:layout_height="48dp" android:max="360" android:splitTrack="false" android:progressDrawable="@android:color/transparent" android:thumb="@drawable/ic_pointer_up" android:thumbOffset="10dp" />
             </FrameLayout>
 
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="SATURATION" android:textColor="#B0B0B0" android:textSize="10sp" android:textStyle="bold" />
             <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="8dp">
                 <View android:id="@+id/v_saturation_bg" android:layout_width="match_parent" android:layout_height="24dp" android:layout_gravity="center_vertical" />
-                <SeekBar android:id="@+id/sb_saturation" android:layout_width="match_parent" android:layout_height="40dp" android:max="100" android:splitTrack="false" android:progressDrawable="@android:color/transparent" android:thumb="@drawable/seek_thumb_pill" android:thumbOffset="4dp" />
+                <SeekBar android:id="@+id/sb_saturation" android:layout_width="match_parent" android:layout_height="48dp" android:max="100" android:splitTrack="false" android:progressDrawable="@android:color/transparent" android:thumb="@drawable/ic_pointer_up" android:thumbOffset="10dp" />
             </FrameLayout>
 
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="VALUE" android:textColor="#B0B0B0" android:textSize="10sp" android:textStyle="bold" />
             <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="8dp">
                 <View android:id="@+id/v_value_bg" android:layout_width="match_parent" android:layout_height="24dp" android:layout_gravity="center_vertical" />
-                <SeekBar android:id="@+id/sb_value" android:layout_width="match_parent" android:layout_height="40dp" android:max="100" android:splitTrack="false" android:progressDrawable="@android:color/transparent" android:thumb="@drawable/seek_thumb_pill" android:thumbOffset="4dp" />
+                <SeekBar android:id="@+id/sb_value" android:layout_width="match_parent" android:layout_height="48dp" android:max="100" android:splitTrack="false" android:progressDrawable="@android:color/transparent" android:thumb="@drawable/ic_pointer_up" android:thumbOffset="10dp" />
             </FrameLayout>
         </LinearLayout>
 

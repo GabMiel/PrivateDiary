@@ -25,17 +25,31 @@ class TermsActivity : AppCompatActivity() {
         val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
         val type = prefs.getInt("appearance_type", 0)
         
-        val (bgColorRes, toolbarColorRes, textColor, dateColor) = when (type) {
-            1 -> arrayOf(R.color.background_light, R.color.toolbar_white, Color.BLACK, Color.DKGRAY)
-            2 -> arrayOf(R.color.black, R.color.toolbar_black, Color.WHITE, Color.GRAY)
-            else -> arrayOf(R.color.background_deep, R.color.toolbar_black, Color.WHITE, Color.LTGRAY)
+        val (bgColor, toolbarColor, textColor, dateColor) = when (type) {
+            1 -> arrayOf(R.color.background_light, R.color.toolbar_white, Color.BLACK, Color.GRAY)
+            2 -> arrayOf(R.color.black, R.color.toolbar_black, Color.WHITE, Color.DKGRAY)
+            else -> arrayOf(R.color.background_deep, R.color.toolbar_black, Color.WHITE, Color.GRAY)
         }
 
-        findViewById<View>(R.id.main).setBackgroundColor(ContextCompat.getColor(this, bgColorRes as Int))
-        findViewById<MaterialToolbar>(R.id.toolbar).setBackgroundColor(ContextCompat.getColor(this, toolbarColorRes as Int))
+        findViewById<View>(R.id.main).setBackgroundColor(ContextCompat.getColor(this, bgColor as Int))
+        findViewById<MaterialToolbar>(R.id.toolbar).setBackgroundColor(ContextCompat.getColor(this, toolbarColor as Int))
         
-        findViewById<TextView>(R.id.tv_effective_date).setTextColor(dateColor as Int)
-        findViewById<TextView>(R.id.tv_policy_body).setTextColor(textColor as Int)
-        findViewById<TextView>(R.id.tv_contact_info).setTextColor(textColor as Int)
+        val colorInt = textColor as Int
+        val dateInt = dateColor as Int
+        
+        findViewById<TextView>(R.id.tv_effective_date).setTextColor(dateInt)
+        
+        val sectionViews = listOf(
+            R.id.tv_section_1_title, R.id.tv_section_1_body,
+            R.id.tv_section_2_title, R.id.tv_section_2_body,
+            R.id.tv_section_3_title, R.id.tv_policy_body,
+            R.id.tv_contact_info, R.id.tv_developer_policy
+        )
+        
+        sectionViews.forEach { id ->
+            findViewById<TextView>(id).setTextColor(colorInt)
+        }
+        
+        findViewById<TextView>(R.id.tv_email).setTextColor(ContextCompat.getColor(this, if (type == 1) R.color.coding_purple_dark else R.color.coding_purple))
     }
 }

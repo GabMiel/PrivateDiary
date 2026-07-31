@@ -9,37 +9,32 @@
         app:showAsAction="collapseActionView|ifRoom" />
 
     <item
-        android:id="@+id/action_import_drive"
-        android:icon="@drawable/ic_import"
-        android:title="@string/import_from_drive"
-        app:showAsAction="always" />
+        android:id="@+id/action_sort"
+        android:title="@string/action_sort"
+        app:showAsAction="never">
+        <menu>
+            <group android:checkableBehavior="single">
+                <item
+                    android:id="@+id/sort_az"
+                    android:checkable="true"
+                    android:title="@string/sort_az" />
+                <item
+                    android:id="@+id/sort_za"
+                    android:checkable="true"
+                    android:title="@string/sort_za" />
+                <item
+                    android:id="@+id/sort_modified"
+                    android:checkable="true"
+                    android:title="@string/sort_modified" />
+            </group>
+        </menu>
+    </item>
 
     <item
         android:id="@+id/action_settings"
-        android:icon="@drawable/ic_more_vert_circles"
         android:title="@string/action_settings"
-        app:showAsAction="always">
+        app:showAsAction="never">
         <menu>
-            <item
-                android:id="@+id/action_sort"
-                android:title="@string/action_sort">
-                <menu>
-                    <group android:checkableBehavior="single">
-                        <item
-                            android:id="@+id/sort_az"
-                            android:checkable="true"
-                            android:title="@string/sort_az" />
-                        <item
-                            android:id="@+id/sort_za"
-                            android:checkable="true"
-                            android:title="@string/sort_za" />
-                        <item
-                            android:id="@+id/sort_modified"
-                            android:checkable="true"
-                            android:title="@string/sort_modified" />
-                    </group>
-                </menu>
-            </item>
             <item
                 android:id="@+id/action_appearance"
                 android:title="@string/action_appearance" />
@@ -48,18 +43,31 @@
                 android:title="@string/action_auto_sync"
                 android:checkable="true" />
             <item
+                android:id="@+id/action_sync"
+                android:title="@string/action_sync" />
+            <item
+                android:id="@+id/action_set_drive_folder"
+                android:title="@string/action_set_drive_folder" />
+            <item
                 android:id="@+id/action_biometric_lock"
                 android:title="@string/action_biometric_lock"
                 android:checkable="true" />
             <item
-                android:id="@+id/action_sync"
-                android:title="@string/action_sync" />
+                android:id="@+id/action_terms"
+                android:title="@string/terms_and_conditions" />
             <item
-                android:id="@+id/action_share_app"
-                android:title="@string/action_share_app" />
-            <item
-                android:id="@+id/action_about"
-                android:title="@string/action_about" />
+                android:id="@+id/action_privacy"
+                android:title="@string/privacy_policy" />
         </menu>
     </item>
+
+    <item
+        android:id="@+id/action_help"
+        android:title="@string/action_help"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_about"
+        android:title="@string/action_about"
+        app:showAsAction="never" />
 </menu>

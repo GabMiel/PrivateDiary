@@ -14,6 +14,8 @@ import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.GridLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
@@ -193,7 +195,6 @@ class MainActivity : AppCompatActivity() {
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
             .setTitle(getString(R.string.biometric_prompt_title))
             .setSubtitle(getString(R.string.biometric_prompt_subtitle))
-            .setNegativeButtonText(getString(R.string.biometric_prompt_negative_button))
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
             .build()
 
@@ -543,11 +544,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onPrepareOptionsMenu(menu: Menu): Boolean {
-        val autoSyncItem = menu.findItem(R.id.action_auto_sync)
-        val biometricItem = menu.findItem(R.id.action_biometric_lock)
         val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
-        autoSyncItem?.isChecked = prefs.getBoolean("auto_sync", false)
-        biometricItem?.isChecked = prefs.getBoolean("biometric_lock", false)
+        
+        menu.findItem(R.id.action_auto_sync)?.isChecked = prefs.getBoolean("auto_sync", false)
+        menu.findItem(R.id.action_biometric_lock)?.isChecked = prefs.getBoolean("biometric_lock", false)
 
         menu.findItem(R.id.sort_az)?.isChecked = currentSort == SortType.AZ
         menu.findItem(R.id.sort_za)?.isChecked = currentSort == SortType.ZA
@@ -558,7 +558,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
-            R.id.action_import_drive -> { requestGoogleSignIn(isImport = true); true }
             R.id.sort_az -> { updateSort(SortType.AZ); true }
             R.id.sort_za -> { updateSort(SortType.ZA); true }
             R.id.sort_modified -> { updateSort(SortType.MODIFIED); true }
@@ -572,6 +571,7 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, if (newState) "Auto-sync enabled" else "Auto-sync disabled", Toast.LENGTH_SHORT).show()
                 true 
             }
+            R.id.action_sync -> { showSyncOptionsDialog(); true }
             R.id.action_biometric_lock -> {
                 val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
                 if (checkBiometricAvailability()) {
@@ -582,17 +582,12 @@ class MainActivity : AppCompatActivity() {
                 }
                 true
             }
-            R.id.action_sync -> { showSyncOptionsDialog(); true }
-            R.id.action_share_app -> { shareApp(); true }
+            R.id.action_terms -> { startActivity(Intent(this, TermsActivity::class.java)); true }
+            R.id.action_privacy -> { startActivity(Intent(this, PrivacyPolicyActivity::class.java)); true }
+            R.id.action_help -> { startActivity(Intent(this, FaqActivity::class.java)); true }
             R.id.action_about -> { startActivity(Intent(this, AboutActivity::class.java)); true }
             else -> super.onOptionsItemSelected(item)
         }
-    }
-
-    private fun shareApp() {
-        val githubUrl = "https://github.com/yourusername/PrivateDiary" // Placeholder
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(githubUrl))
-        startActivity(intent)
     }
 
     private fun showSyncOptionsDialog() {
@@ -672,13 +667,35 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showAppearanceDialog() {
-        val items = arrayOf(getString(R.string.appearance_default), getString(R.string.appearance_white), getString(R.string.appearance_black))
-        AlertDialog.Builder(this)
-            .setTitle(R.string.action_appearance)
-            .setItems(items) { _, i ->
-                getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putInt("appearance_type", i).apply()
+        val dialogView = layoutInflater.inflate(R.layout.dialog_appearance, null)
+        val container = dialogView.findViewById<LinearLayout>(R.id.ll_options_container)
+        val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
+        val currentType = prefs.getInt("appearance_type", 0)
+
+        val options = listOf(
+            Triple(getString(R.string.appearance_default), R.color.dark_grayish, 0),
+            Triple(getString(R.string.appearance_white), R.color.background_light, 1),
+            Triple(getString(R.string.appearance_black), R.color.black, 2)
+        )
+
+        val dialog = AlertDialog.Builder(this).setView(dialogView).create()
+
+        options.forEach { (name, colorRes, type) ->
+            val itemView = layoutInflater.inflate(R.layout.item_appearance, container, false)
+            itemView.findViewById<TextView>(R.id.tv_name).text = name
+            itemView.findViewById<View>(R.id.v_color_preview).setBackgroundColor(ContextCompat.getColor(this, colorRes))
+            
+            val ivCheck = itemView.findViewById<ImageView>(R.id.iv_check)
+            ivCheck.visibility = if (currentType == type) View.VISIBLE else View.GONE
+            
+            itemView.setOnClickListener {
+                prefs.edit().putInt("appearance_type", type).apply()
                 applyAppearance()
-            }.show()
+                dialog.dismiss()
+            }
+            container.addView(itemView)
+        }
+        dialog.show()
     }
 
     private fun applyAppearance() {
