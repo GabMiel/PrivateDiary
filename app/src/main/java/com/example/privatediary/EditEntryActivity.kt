@@ -18,7 +18,9 @@ import android.util.TypedValue
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.GridLayout
 import android.widget.LinearLayout
@@ -31,6 +33,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
@@ -54,6 +57,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Collections
@@ -67,9 +71,15 @@ class EditEntryActivity : AppCompatActivity() {
     private lateinit var database: AppDatabase
     private var entryId: Int = -1
     private var parentId: Int? = null
-    private var originalTimestamp: Long? = null
+    private var lastSavedTimestamp: Long? = null
     private var driveFileId: String? = null
     private var entryColor: Int = Color.WHITE
+    
+    // Per-entry style overrides
+    private var currentEntryFontSize: Float? = null
+    private var currentEntryFontColor: Int? = null
+    private var currentEntryLineSpacing: Float? = null
+    private var currentEntryFontStyle: String? = null
     
     private lateinit var etTitle: EditText
     private lateinit var etContent: EditText
@@ -92,7 +102,9 @@ class EditEntryActivity : AppCompatActivity() {
                 val localUri = saveImageToInternalStorage(it)
                 if (localUri != null) {
                     launch(Dispatchers.Main) {
-                        etContent.text.append("\n![Image]($localUri)\n")
+                        val currentText = etContent.text.toString()
+                        val prefix = if (currentText.isNotEmpty() && !currentText.endsWith("\n")) "\n\n" else if (currentText.isNotEmpty()) "\n" else ""
+                        etContent.text.append("${prefix}![Image]($localUri)\n\n")
                         renderImages()
                         Toast.makeText(this@EditEntryActivity, "Photo added", Toast.LENGTH_SHORT).show()
                     }
@@ -144,6 +156,13 @@ class EditEntryActivity : AppCompatActivity() {
         tvDateSmall = findViewById(R.id.tv_date_small)
         tvTimeSmall = findViewById(R.id.tv_time_small)
 
+        findViewById<View>(R.id.content_container).setOnClickListener {
+            etContent.requestFocus()
+            etContent.setSelection(etContent.text.length)
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.showSoftInput(etContent, InputMethodManager.SHOW_IMPLICIT)
+        }
+
         applyTextPreferences()
         applyAppearance()
         setupAutoHideHeader()
@@ -151,11 +170,18 @@ class EditEntryActivity : AppCompatActivity() {
         if (entryId != -1) {
             lifecycleScope.launch {
                 database.diaryDao().getEntryById(entryId)?.let { entry ->
-                    originalTimestamp = entry.timestamp
+                    lastSavedTimestamp = entry.timestamp
                     driveFileId = entry.driveFileId
                     entryColor = entry.color
+                    
+                    currentEntryFontSize = entry.fontSize
+                    currentEntryFontColor = entry.fontColor
+                    currentEntryLineSpacing = entry.lineSpacing
+                    currentEntryFontStyle = entry.fontStyle
+                    
                     etTitle.setText(entry.title)
                     etContent.setText(entry.content)
+                    applyTextPreferences()
                     etContent.post { renderImages() }
                     undoStack.push(entry.content)
                     updateCounts(entry.content)
@@ -168,7 +194,9 @@ class EditEntryActivity : AppCompatActivity() {
             isInitializing = false
             undoStack.push("")
             updateCounts("")
-            updateDateDisplay(System.currentTimeMillis())
+            val now = System.currentTimeMillis()
+            lastSavedTimestamp = now
+            updateDateDisplay(now)
             setupAutoSave()
         }
     }
@@ -208,7 +236,7 @@ class EditEntryActivity : AppCompatActivity() {
                         
                         if (bitmap != null) {
                             val scaledBitmap = Bitmap.createScaledBitmap(bitmap, maxWidth, targetHeight, true)
-                            val span = ImageSpan(this, scaledBitmap)
+                            val span = ImageSpan(this, scaledBitmap, ImageSpan.ALIGN_BOTTOM)
                             spannable.setSpan(span, match.range.first, match.range.last + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
                         }
                     }
@@ -255,6 +283,9 @@ class EditEntryActivity : AppCompatActivity() {
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                     super.onAuthenticationError(errorCode, errString)
+                    if (errorCode != BiometricPrompt.ERROR_NEGATIVE_BUTTON && errorCode != BiometricPrompt.ERROR_USER_CANCELED) {
+                        Toast.makeText(this@EditEntryActivity, errString, Toast.LENGTH_SHORT).show()
+                    }
                     finish()
                 }
 
@@ -272,7 +303,7 @@ class EditEntryActivity : AppCompatActivity() {
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
             .setTitle(getString(R.string.biometric_prompt_title))
             .setSubtitle(getString(R.string.biometric_prompt_subtitle))
-            .setNegativeButtonText(getString(R.string.biometric_prompt_negative_button))
+            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
             .build()
 
         biometricPrompt.authenticate(promptInfo)
@@ -287,10 +318,10 @@ class EditEntryActivity : AppCompatActivity() {
 
     private fun applyTextPreferences() {
         val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
-        val fontSize = prefs.getFloat("font_size", 18f)
-        val fontColor = prefs.getInt("font_color", Color.WHITE)
-        val lineSpacing = prefs.getFloat("line_spacing", 1.2f)
-        val fontStyle = prefs.getString("font_style", "SANS_SERIF")
+        val fontSize = currentEntryFontSize ?: prefs.getFloat("font_size", 18f)
+        val fontColor = currentEntryFontColor ?: prefs.getInt("font_color", Color.WHITE)
+        val lineSpacing = currentEntryLineSpacing ?: prefs.getFloat("line_spacing", 1.2f)
+        val fontStyle = currentEntryFontStyle ?: prefs.getString("font_style", "SANS_SERIF")
 
         etContent.setTextSize(TypedValue.COMPLEX_UNIT_SP, fontSize)
         etContent.setTextColor(fontColor)
@@ -320,7 +351,7 @@ class EditEntryActivity : AppCompatActivity() {
         mainLayout.setBackgroundColor(ContextCompat.getColor(this, bgColor))
         appBar.setBackgroundColor(ContextCompat.getColor(this, toolbarColor))
         etTitle.setTextColor(textColor)
-        if (type == 1 && prefs.getInt("font_color", Color.WHITE) == Color.WHITE) {
+        if (type == 1 && (currentEntryFontColor ?: prefs.getInt("font_color", Color.WHITE)) == Color.WHITE) {
             etContent.setTextColor(Color.BLACK)
         }
     }
@@ -376,12 +407,13 @@ class EditEntryActivity : AppCompatActivity() {
         val tvPreview = dialogView.findViewById<TextView>(R.id.tv_preview)
         val sbFontSize = dialogView.findViewById<SeekBar>(R.id.sb_font_size)
         val sbLineSpacing = dialogView.findViewById<SeekBar>(R.id.sb_line_spacing)
+        val cbApplyAll = dialogView.findViewById<CheckBox>(R.id.cb_apply_all)
         
         val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
-        var currentFontSize = prefs.getFloat("font_size", 18f)
-        var currentFontColor = prefs.getInt("font_color", Color.WHITE)
-        var currentLineSpacing = prefs.getFloat("line_spacing", 1.2f)
-        var currentFontStyle = prefs.getString("font_style", "SANS_SERIF")
+        var currentFontSize = currentEntryFontSize ?: prefs.getFloat("font_size", 18f)
+        var currentFontColor = currentEntryFontColor ?: prefs.getInt("font_color", Color.WHITE)
+        var currentLineSpacing = currentEntryLineSpacing ?: prefs.getFloat("line_spacing", 1.2f)
+        var currentFontStyle = currentEntryFontStyle ?: prefs.getString("font_style", "SANS_SERIF")
 
         val hsv = FloatArray(3)
         Color.colorToHSV(currentFontColor, hsv)
@@ -442,7 +474,6 @@ class EditEntryActivity : AppCompatActivity() {
             }
         }
 
-        // Font Size: 10-50 in steps of 2 -> max=20. Formula: 10 + progress*2
         sbFontSize.max = 20
         sbFontSize.progress = ((currentFontSize - 10) / 2).toInt().coerceIn(0, 20)
         sbFontSize.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -454,7 +485,6 @@ class EditEntryActivity : AppCompatActivity() {
             override fun onStopTrackingTouch(s: SeekBar?) {}
         })
 
-        // Line Spacing: 1.0-2.0 in steps of 0.25 -> max=4. Formula: 1.0 + progress*0.25
         sbLineSpacing.max = 4
         sbLineSpacing.progress = ((currentLineSpacing - 1.0f) / 0.25f).toInt().coerceIn(0, 4)
         sbLineSpacing.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -522,13 +552,20 @@ class EditEntryActivity : AppCompatActivity() {
 
         dialogView.findViewById<Button>(R.id.btn_cancel).setOnClickListener { dialog.dismiss() }
         dialogView.findViewById<Button>(R.id.btn_apply).setOnClickListener {
-            prefs.edit {
-                putFloat("font_size", currentFontSize)
-                putInt("font_color", currentFontColor)
-                putFloat("line_spacing", currentLineSpacing)
-                putString("font_style", currentFontStyle)
+            if (cbApplyAll.isChecked) {
+                prefs.edit {
+                    putFloat("font_size", currentFontSize)
+                    putInt("font_color", currentFontColor)
+                    putFloat("line_spacing", currentLineSpacing)
+                    putString("font_style", currentFontStyle)
+                }
             }
+            currentEntryFontSize = currentFontSize
+            currentEntryFontColor = currentFontColor
+            currentEntryLineSpacing = currentLineSpacing
+            currentEntryFontStyle = currentFontStyle
             applyTextPreferences()
+            scheduleSave()
             dialog.dismiss()
         }
         dialog.show()
@@ -537,9 +574,34 @@ class EditEntryActivity : AppCompatActivity() {
     private fun showWordCountModal() {
         val text = etContent.text.toString()
         val words = if (text.isBlank()) 0 else text.trim().split("\\s+".toRegex()).size
-        val readingTime = if (words == 0) 0 else Math.max(1, words / 200)
-        val stats = "Words: $words\nCharacters: ${text.length}\nEst. Reading Time: $readingTime min"
-        AlertDialog.Builder(this).setTitle("STATISTICS").setMessage(stats).setPositiveButton("OK", null).show()
+        val charsWithSpaces = text.length
+        val charsWithoutSpaces = text.replace("\\s".toRegex(), "").length
+        
+        var totalSeconds = (words * 60) / 200
+        if (words > 0 && totalSeconds < 15) totalSeconds = 15
+        val roundedTotalSeconds = ((totalSeconds + 7) / 15) * 15
+        val minutes = roundedTotalSeconds / 60
+        val seconds = roundedTotalSeconds % 60
+        
+        val minStr = if (minutes == 1) "minute" else "minutes"
+        val secStr = if (seconds == 1) "second" else "seconds"
+        
+        val readingTimeStr = when {
+            minutes > 0 && seconds > 0 -> "$minutes $minStr $seconds $secStr"
+            minutes > 0 -> "$minutes $minStr"
+            else -> "$seconds $secStr"
+        }
+
+        val stats = "words:\n$words\n\n" +
+                    "characters (without spaces):\n$charsWithoutSpaces\n\n" +
+                    "characters (with spaces):\n$charsWithSpaces\n\n" +
+                    "Estimated Reading Time:\n$readingTimeStr"
+        
+        AlertDialog.Builder(this)
+            .setTitle("STATISTICS")
+            .setMessage(stats)
+            .setPositiveButton("OK", null)
+            .show()
     }
 
     private fun shareEntry() {
@@ -589,19 +651,34 @@ class EditEntryActivity : AppCompatActivity() {
         saveJob = lifecycleScope.launch { delay(2000); saveEntry() }
     }
 
-    private suspend fun saveEntry() {
+    private suspend fun saveEntry(updateTimestamp: Boolean = false) {
         val title = etTitle.text.toString().trim()
         val content = etContent.text.toString().trim()
         if (title.isEmpty() && content.isEmpty() && entryId == -1) return
+        
+        val timestampToSave = if (updateTimestamp) System.currentTimeMillis() else (lastSavedTimestamp ?: System.currentTimeMillis())
+        
         val entry = DiaryEntry(
             id = if (entryId != -1) entryId else 0,
             title = title, content = content, isFolder = false,
-            parentId = parentId, timestamp = originalTimestamp ?: System.currentTimeMillis(),
+            parentId = parentId, timestamp = timestampToSave,
             color = entryColor,
-            driveFileId = driveFileId
+            driveFileId = driveFileId,
+            fontSize = currentEntryFontSize,
+            fontColor = currentEntryFontColor,
+            lineSpacing = currentEntryLineSpacing,
+            fontStyle = currentEntryFontStyle
         )
         val id = database.diaryDao().insertEntry(entry)
         if (entryId == -1) entryId = id.toInt()
+        lastSavedTimestamp = timestampToSave
+        
+        if (updateTimestamp) {
+            withContext(Dispatchers.Main) {
+                updateDateDisplay(timestampToSave)
+            }
+        }
+        
         val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
         if (prefs.getBoolean("auto_sync", false)) syncToDrive(entry.copy(id = entryId))
     }
@@ -666,6 +743,6 @@ class EditEntryActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         saveJob?.cancel()
-        lifecycleScope.launch { saveEntry() }
+        lifecycleScope.launch { saveEntry(updateTimestamp = true) }
     }
 }

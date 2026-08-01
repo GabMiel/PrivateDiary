@@ -88,21 +88,34 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:fillViewport="true"
+        android:clickable="true"
+        android:focusable="true"
         app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
-        <EditText
-            android:id="@+id/et_content"
+        <LinearLayout
+            android:id="@+id/content_container"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_margin="16dp"
-            android:background="@android:color/transparent"
-            android:gravity="top"
-            android:hint="@string/content_hint"
-            android:textColor="@android:color/white"
-            android:textColorHint="@color/light_gray"
-            android:maxLength="100000"
-            android:importantForAutofill="no"
-            android:inputType="textMultiLine|textCapSentences" />
+            android:orientation="vertical"
+            android:clickable="true"
+            android:focusable="true">
+
+            <EditText
+                android:id="@+id/et_content"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_margin="16dp"
+                android:minHeight="500dp"
+                android:paddingBottom="200dp"
+                android:background="@android:color/transparent"
+                android:gravity="top"
+                android:hint="@string/content_hint"
+                android:textColor="@android:color/white"
+                android:textColorHint="@color/light_gray"
+                android:maxLength="100000"
+                android:importantForAutofill="no"
+                android:inputType="textMultiLine|textCapSentences" />
+        </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

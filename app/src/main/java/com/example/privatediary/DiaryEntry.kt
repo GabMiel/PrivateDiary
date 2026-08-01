@@ -10,8 +10,13 @@ data class DiaryEntry(
     val title: String,
     val content: String,
     val isFolder: Boolean = false,
-    val parentId: Int? = null, // To support folder structure
+    val parentId: Int? = null,
     val timestamp: Long = System.currentTimeMillis(),
-    val color: Int = Color.WHITE, // Default color
-    val driveFileId: String? = null // To track the file on Google Drive for syncing
+    val color: Int = Color.WHITE,
+    val driveFileId: String? = null,
+    // Per-entry styles
+    val fontSize: Float? = null,
+    val fontColor: Int? = null,
+    val lineSpacing: Float? = null,
+    val fontStyle: String? = null
 )

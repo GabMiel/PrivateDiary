@@ -5,7 +5,7 @@
 - [x] customizable font color changing pill shape into pointer
 - [x] icon of folder and document in main menu
 - [ ] changing color of folder or document should stay, not when you go to document and click the back button will revert back to normal color
-- [x] sort option should be radio buttons
+- [ ] sort option should be radio buttons
 - [x] Appearance also need have check at the right side and an image on the left side
 - [x] Auto sync needs to rename to Auto-syncing or Auto-sync
 - [ ] biometric lock have a problem needs fixing
@@ -20,3 +20,6 @@
 - [ ] Language spell checker integration
 - [x] FAQ / Help section in Settings
 - [ ] adding Message Template idea
+- [ ] change the ui of "move to" option
+- [ ] change the dropdown at the top left
+- [ ] make the settings into a dialog

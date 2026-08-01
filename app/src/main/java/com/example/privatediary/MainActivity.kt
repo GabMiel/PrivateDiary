@@ -1,16 +1,16 @@
 package com.example.privatediary
 
-import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
-import android.net.Uri
 import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.GridLayout
@@ -29,12 +29,15 @@ import androidx.appcompat.widget.SearchView
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount
@@ -43,23 +46,14 @@ import com.google.android.gms.common.api.Scope
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.snackbar.Snackbar
-import com.google.api.client.googleapis.extensions.android.gms.auth.GoogleAccountCredential
-import com.google.api.client.http.ByteArrayContent
-import com.google.api.client.http.FileContent
-import com.google.api.client.http.javanet.NetHttpTransport
-import com.google.api.client.json.gson.GsonFactory
 import com.google.api.services.drive.Drive
 import com.google.api.services.drive.DriveScopes
-import com.google.api.services.drive.model.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.io.FileOutputStream
 import java.text.SimpleDateFormat
-import java.util.Collections
 import java.util.Date
 import java.util.Locale
 
@@ -71,15 +65,17 @@ class MainActivity : AppCompatActivity() {
     private lateinit var toolbar: MaterialToolbar
     private lateinit var emptyState: View
     private lateinit var tvMainTitle: TextView
+    private lateinit var driveManager: DriveManager
+    private lateinit var entryManager: EntryManager
     private var searchJob: Job? = null
     
     private var currentFolderId: Int? = null
-    private val folderStack = mutableListOf<Int?>()
+    private val folderStack = mutableListOf<Pair<Int?, String>>() // ID to Title
 
     private enum class SortType { AZ, ZA, MODIFIED }
     private var currentSort = SortType.MODIFIED
 
-    private var pendingImport = true
+    private var pendingImport = false
     private var pendingFolderPicker = false
 
     companion object {
@@ -101,6 +97,10 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         setContentView(R.layout.activity_main)
 
+        driveManager = DriveManager(this)
+        database = AppDatabase.getDatabase(this)
+        entryManager = EntryManager(this, database, driveManager)
+
         mainLayout = findViewById(R.id.main)
         toolbar = findViewById(R.id.toolbar)
         emptyState = findViewById(R.id.empty_state)
@@ -116,16 +116,14 @@ class MainActivity : AppCompatActivity() {
             insets
         }
 
-        val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
-        currentSort = SortType.values()[prefs.getInt("sort_type", SortType.MODIFIED.ordinal)]
+        val prefs = getSharedPreferences("settings", MODE_PRIVATE)
+        currentSort = SortType.entries[prefs.getInt("sort_type", SortType.MODIFIED.ordinal)]
 
         applyAppearance()
 
-        database = AppDatabase.getDatabase(this)
-        
         adapter = DiaryAdapter(
             onEntryClick = { entry ->
-                if (entry.isFolder) { navigateToFolder(entry.id, entry.title) }
+                if (entry.isFolder) { navigateToFolder(entry.id) }
                 else { openEditActivity(entry.id) }
             },
             onMoreClick = { view, entry -> showItemMenu(view, entry) }
@@ -144,10 +142,14 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<FloatingActionButton>(R.id.fab_add).setOnClickListener { showAddMenu(it) }
 
+        tvMainTitle.setOnClickListener { if (folderStack.isNotEmpty()) showBreadcrumbMenu(it) }
+        toolbar.setNavigationOnClickListener { if (folderStack.isNotEmpty()) showBreadcrumbMenu(it) }
+
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (folderStack.isNotEmpty()) {
-                    currentFolderId = folderStack.removeAt(folderStack.size - 1)
+                    val last = folderStack.removeAt(folderStack.size - 1)
+                    currentFolderId = last.first
                     updateTitle()
                     observeEntries()
                 } else {
@@ -158,9 +160,49 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
+    private fun setupSwipeToDelete(recyclerView: RecyclerView) {
+        val swipeHandler = object : ItemTouchHelper.SimpleCallback(0, ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT) {
+            override fun onMove(rv: RecyclerView, vh: RecyclerView.ViewHolder, t: RecyclerView.ViewHolder): Boolean = false
+            override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
+                val position = viewHolder.adapterPosition
+                if (position != RecyclerView.NO_POSITION) {
+                    val entry = adapter.currentList[position]
+                    deleteEntry(entry)
+                }
+            }
+        }
+        ItemTouchHelper(swipeHandler).attachToRecyclerView(recyclerView)
+    }
+
+    private fun showBreadcrumbMenu(view: View) {
+        val popup = PopupMenu(this, view)
+        popup.menu.add(Menu.NONE, -1, 0, getString(R.string.root_folder_name))
+        folderStack.forEachIndexed { index, pair ->
+            popup.menu.add(Menu.NONE, index, index, pair.second)
+        }
+        
+        popup.setOnMenuItemClickListener { item ->
+            if (item.itemId == -1) {
+                currentFolderId = null
+                folderStack.clear()
+            } else {
+                val targetIndex = item.itemId
+                val targetId = folderStack[targetIndex].first
+                val newStack = folderStack.take(targetIndex).toMutableList()
+                folderStack.clear()
+                folderStack.addAll(newStack)
+                currentFolderId = targetId
+            }
+            updateTitle()
+            observeEntries()
+            true
+        }
+        popup.show()
+    }
+
     override fun onResume() {
         super.onResume()
-        val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
+        val prefs = getSharedPreferences("settings", MODE_PRIVATE)
         if (prefs.getBoolean("biometric_lock", false) && !isAuthenticated) {
             mainLayout.visibility = View.GONE
             showBiometricPrompt()
@@ -187,15 +229,13 @@ class MainActivity : AppCompatActivity() {
                     mainLayout.visibility = View.VISIBLE
                 }
 
-                override fun onAuthenticationFailed() {
-                    super.onAuthenticationFailed()
-                }
+                override fun onAuthenticationFailed() {}
             })
 
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
             .setTitle(getString(R.string.biometric_prompt_title))
             .setSubtitle(getString(R.string.biometric_prompt_subtitle))
-            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
             .build()
 
         biometricPrompt.authenticate(promptInfo)
@@ -203,7 +243,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun checkBiometricAvailability(): Boolean {
         val biometricManager = BiometricManager.from(this)
-        return when (biometricManager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL)) {
+        return when (biometricManager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL)) {
             BiometricManager.BIOMETRIC_SUCCESS -> true
             BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE -> {
                 Toast.makeText(this, R.string.biometric_error_no_hardware, Toast.LENGTH_SHORT).show()
@@ -224,7 +264,7 @@ class MainActivity : AppCompatActivity() {
     private fun showItemMenu(view: View, entry: DiaryEntry) {
         val popup = PopupMenu(this, view)
         popup.menu.add("Rename")
-        popup.menu.add("Move to Folder")
+        popup.menu.add("Move to...")
         popup.menu.add("Change Color")
         popup.menu.add("Details")
         if (!entry.isFolder) popup.menu.add("Share")
@@ -233,7 +273,7 @@ class MainActivity : AppCompatActivity() {
         popup.setOnMenuItemClickListener { item ->
             when (item.title) {
                 "Rename" -> showRenameDialog(entry)
-                "Move to Folder" -> showMoveToFolderDialog(entry)
+                "Move to..." -> showMoveToFolderPicker(entry)
                 "Change Color" -> showColorPickerDialog(entry)
                 "Details" -> showEntryDetailsDialog(entry)
                 "Share" -> shareEntry(entry)
@@ -273,7 +313,7 @@ class MainActivity : AppCompatActivity() {
 
         btnCancel.setOnClickListener { dialog.dismiss() }
         btnSet.setOnClickListener {
-            lifecycleScope.launch { database.diaryDao().insertEntry(entry.copy(color = selectedColor)) }
+            lifecycleScope.launch { entryManager.updateColor(entry, selectedColor) }
             dialog.dismiss()
         }
         dialog.show()
@@ -341,7 +381,7 @@ class MainActivity : AppCompatActivity() {
         btnSuggestions.setOnClickListener { dialog.dismiss(); showColorPickerDialog(entry) }
         btnCancel.setOnClickListener { dialog.dismiss() }
         btnSet.setOnClickListener {
-            lifecycleScope.launch { database.diaryDao().insertEntry(entry.copy(color = currentColor)) }
+            lifecycleScope.launch { entryManager.updateColor(entry, currentColor) }
             dialog.dismiss()
         }
         dialog.show()
@@ -360,26 +400,8 @@ class MainActivity : AppCompatActivity() {
         AlertDialog.Builder(this).setTitle("Rename").setView(container)
             .setPositiveButton("Rename") { _, _ ->
                 val newName = input.text.toString().trim()
-                if (newName.isNotEmpty()) lifecycleScope.launch { 
-                    val updated = entry.copy(title = newName)
-                    database.diaryDao().insertEntry(updated)
-                    val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
-                    if (prefs.getBoolean("auto_sync", false) && entry.driveFileId != null) {
-                        renameOnDrive(updated)
-                    }
-                }
+                if (newName.isNotEmpty()) lifecycleScope.launch { entryManager.renameEntry(entry, newName) }
             }.setNegativeButton("Cancel", null).show()
-    }
-
-    private fun renameOnDrive(entry: DiaryEntry) {
-        val account = GoogleSignIn.getLastSignedInAccount(this) ?: return
-        lifecycleScope.launch(Dispatchers.IO) {
-            try {
-                val service = getDriveService(account)
-                val metadata = File().apply { name = "${entry.title}${if (entry.isFolder) "" else ".txt"}" }
-                service.files().update(entry.driveFileId, metadata).execute()
-            } catch (e: Exception) { e.printStackTrace() }
-        }
     }
 
     private fun showEntryDetailsDialog(entry: DiaryEntry) {
@@ -400,82 +422,123 @@ class MainActivity : AppCompatActivity() {
 
     private fun deleteEntry(entry: DiaryEntry) {
         lifecycleScope.launch {
-            database.diaryDao().deleteEntry(entry.id)
-            val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
-            if (prefs.getBoolean("auto_sync", false) && entry.driveFileId != null) {
-                deleteFromDrive(entry.driveFileId)
-            }
+            entryManager.deleteEntry(entry)
             Snackbar.make(mainLayout, "${if(entry.isFolder) "Folder" else "Entry"} deleted", Snackbar.LENGTH_LONG)
-                .setAction("UNDO") { lifecycleScope.launch { database.diaryDao().insertEntry(entry) } }.show()
+                .setAction(getString(R.string.undo_label)) { lifecycleScope.launch { database.diaryDao().insertEntry(entry) } }.show()
         }
     }
 
-    private fun deleteFromDrive(driveFileId: String) {
-        val account = GoogleSignIn.getLastSignedInAccount(this) ?: return
-        lifecycleScope.launch(Dispatchers.IO) {
-            try {
-                val service = getDriveService(account)
-                service.files().delete(driveFileId).execute()
-            } catch (e: Exception) { e.printStackTrace() }
-        }
-    }
+    private fun showMoveToFolderPicker(entryToMove: DiaryEntry) {
+        val dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_folder_picker, null)
+        val rvFolders = dialogView.findViewById<RecyclerView>(R.id.rv_folders)
+        val tvCurrentPath = dialogView.findViewById<TextView>(R.id.tv_current_path)
+        val btnCancel = dialogView.findViewById<Button>(R.id.btn_cancel)
+        val btnMove = dialogView.findViewById<Button>(R.id.btn_move)
+        
+        var pickerCurrentParentId: Int? = null
+        val pickerFolderStack = mutableListOf<Pair<Int?, String>>()
 
-    private fun showMoveToFolderDialog(entry: DiaryEntry) {
-        lifecycleScope.launch {
-            val folders = database.diaryDao().getAllFolders().first().filter { it.id != entry.id }
-            val names = mutableListOf("Main Directory").apply { addAll(folders.map { it.title }) }
-            AlertDialog.Builder(this@MainActivity).setTitle("Move to Folder").setItems(names.toTypedArray()) { _, i ->
-                val newParentId = if (i == 0) null else folders[i-1].id
-                lifecycleScope.launch {
-                    val updatedEntry = entry.copy(parentId = newParentId)
-                    database.diaryDao().insertEntry(updatedEntry)
-                    val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
-                    if (prefs.getBoolean("auto_sync", false) && entry.driveFileId != null) {
-                        moveOnDrive(updatedEntry)
-                    }
+        val dialog = AlertDialog.Builder(this).setView(dialogView).create()
+
+        val pickerAdapter = FolderPickerAdapter { clickedFolder ->
+            if (clickedFolder == null) { // Go up
+                if (pickerFolderStack.isNotEmpty()) {
+                    pickerFolderStack.removeAt(pickerFolderStack.size - 1)
+                    pickerCurrentParentId = if (pickerFolderStack.isEmpty()) null else pickerFolderStack.last().first
+                    updatePickerList(pickerCurrentParentId, rvFolders, tvCurrentPath, pickerFolderStack, entryToMove)
                 }
-            }.show()
-        }
-    }
-
-    private fun moveOnDrive(entry: DiaryEntry) {
-        val account = GoogleSignIn.getLastSignedInAccount(this) ?: return
-        lifecycleScope.launch(Dispatchers.IO) {
-            try {
-                val service = getDriveService(account)
-                val file = service.files().get(entry.driveFileId).setFields("parents").execute()
-                val previousParents = file.parents?.joinToString(",")
-                val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
-                val rootId = prefs.getString("drive_folder_id", null)
-                var newParentDriveId = if (entry.parentId == null) rootId else database.diaryDao().getEntryById(entry.parentId!!)?.driveFileId
-                if (newParentDriveId != null && previousParents != null) {
-                    service.files().update(entry.driveFileId, null)
-                        .setAddParents(newParentDriveId).setRemoveParents(previousParents).execute()
-                }
-            } catch (e: Exception) { e.printStackTrace() }
-        }
-    }
-
-    private fun setupSwipeToDelete(rv: RecyclerView) {
-        ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(0, ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT) {
-            override fun onMove(r: RecyclerView, v: RecyclerView.ViewHolder, t: RecyclerView.ViewHolder) = false
-            override fun onSwiped(vh: RecyclerView.ViewHolder, d: Int) {
-                val entry = adapter.currentList[vh.adapterPosition]
-                deleteEntry(entry)
+            } else if (clickedFolder.id == -2) { // Go to Root Shortcut (/)
+                pickerCurrentParentId = null
+                pickerFolderStack.clear()
+                updatePickerList(pickerCurrentParentId, rvFolders, tvCurrentPath, pickerFolderStack, entryToMove)
+            } else { // Go in
+                pickerFolderStack.add(clickedFolder.id to clickedFolder.title)
+                pickerCurrentParentId = clickedFolder.id
+                updatePickerList(pickerCurrentParentId, rvFolders, tvCurrentPath, pickerFolderStack, entryToMove)
             }
-        }).attachToRecyclerView(rv)
+        }
+
+        rvFolders.layoutManager = LinearLayoutManager(this)
+        rvFolders.adapter = pickerAdapter
+
+        updatePickerList(pickerCurrentParentId, rvFolders, tvCurrentPath, pickerFolderStack, entryToMove)
+
+        btnCancel.setOnClickListener { dialog.dismiss() }
+        btnMove.setOnClickListener {
+            lifecycleScope.launch {
+                entryManager.moveEntry(entryToMove, pickerCurrentParentId)
+                dialog.dismiss()
+            }
+        }
+
+        dialog.show()
     }
 
-    private fun navigateToFolder(id: Int, title: String) {
-        folderStack.add(currentFolderId)
+    private fun updatePickerList(parentId: Int?, rv: RecyclerView, tvPath: TextView, stack: List<Pair<Int?, String>>, entryToMove: DiaryEntry) {
+        val path = if (stack.isEmpty()) getString(R.string.root_folder_name) else getString(R.string.root_folder_name) + " > " + stack.joinToString(" > ") { it.second }
+        tvPath.text = getString(R.string.folder_picker_location, path)
+
+        lifecycleScope.launch {
+            val allFolders = database.diaryDao().getAllFolders().first()
+            val foldersInCurrent = allFolders.filter { it.parentId == parentId && it.id != entryToMove.id }
+            
+            val listToShow = mutableListOf<DiaryEntry>()
+            if (parentId != null) {
+                listToShow.add(DiaryEntry(id = -2, title = getString(R.string.root_folder_name), content = "", isFolder = true))
+                listToShow.add(DiaryEntry(id = -1, title = "... (Go Back)", content = "", isFolder = true))
+            } else {
+                listToShow.add(DiaryEntry(id = -2, title = getString(R.string.root_folder_name), content = "", isFolder = true))
+            }
+            listToShow.addAll(foldersInCurrent)
+            (rv.adapter as FolderPickerAdapter).submitList(listToShow)
+        }
+    }
+
+    private class FolderPickerAdapter(private val onFolderClick: (DiaryEntry?) -> Unit) : ListAdapter<DiaryEntry, FolderPickerAdapter.ViewHolder>(DiffCallback()) {
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
+            val view = LayoutInflater.from(parent.context).inflate(android.R.layout.simple_list_item_1, parent, false)
+            return ViewHolder(view)
+        }
+        override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+            val item = getItem(position)
+            holder.text.text = item.title
+            holder.text.setTextColor(Color.WHITE)
+            holder.itemView.setOnClickListener {
+                when (item.id) {
+                    -1 -> onFolderClick(null)
+                    -2 -> onFolderClick(item)
+                    else -> onFolderClick(item)
+                }
+            }
+        }
+        class ViewHolder(view: View) : RecyclerView.ViewHolder(view) { val text: TextView = view.findViewById(android.R.id.text1) }
+    }
+
+    private class DiffCallback : DiffUtil.ItemCallback<DiaryEntry>() {
+        override fun areItemsTheSame(oldItem: DiaryEntry, newItem: DiaryEntry) = oldItem.id == newItem.id
+        override fun areContentsTheSame(oldItem: DiaryEntry, newItem: DiaryEntry) = oldItem == newItem
+    }
+
+    private fun navigateToFolder(id: Int) {
+        val currentTitle = if (currentFolderId == null) getString(R.string.root_folder_name) else tvMainTitle.text.toString()
+        folderStack.add(currentFolderId to currentTitle)
         currentFolderId = id
         updateTitle()
         observeEntries()
     }
 
     private fun updateTitle() {
-        if (currentFolderId == null) tvMainTitle.text = getString(R.string.app_name)
-        else lifecycleScope.launch { tvMainTitle.text = database.diaryDao().getEntryById(currentFolderId!!)?.title ?: getString(R.string.app_name) }
+        if (currentFolderId == null) {
+            tvMainTitle.text = getString(R.string.app_name)
+            toolbar.navigationIcon = null
+        } else {
+            lifecycleScope.launch { 
+                val entry = database.diaryDao().getEntryById(currentFolderId!!)
+                tvMainTitle.text = entry?.title ?: getString(R.string.app_name)
+                toolbar.navigationIcon = ContextCompat.getDrawable(this@MainActivity, android.R.drawable.ic_menu_directions)
+                toolbar.setNavigationIconTint(tvMainTitle.currentTextColor)
+            }
+        }
     }
 
     private fun openEditActivity(id: Int?) {
@@ -509,9 +572,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun showAddMenu(view: View) {
         val popup = PopupMenu(this, view)
-        popup.menu.add("New Folder"); popup.menu.add("New File")
+        popup.menu.add(getString(R.string.new_folder)); popup.menu.add(getString(R.string.new_file))
         popup.setOnMenuItemClickListener {
-            if (it.title == "New Folder") showCreateFolderDialog() else openEditActivity(null)
+            if (it.title == getString(R.string.new_folder)) showCreateFolderDialog() else openEditActivity(null)
             true
         }
         popup.show()
@@ -524,11 +587,11 @@ class MainActivity : AppCompatActivity() {
         lp.setMargins(48, 24, 48, 24)
         input.layoutParams = lp
         container.addView(input)
-        AlertDialog.Builder(this).setTitle("New Folder").setView(container)
-            .setPositiveButton("Create") { _, _ ->
+        AlertDialog.Builder(this).setTitle(getString(R.string.new_folder)).setView(container)
+            .setPositiveButton(getString(R.string.create)) { _, _ ->
                 val name = input.text.toString().trim()
                 if (name.isNotEmpty()) lifecycleScope.launch { database.diaryDao().insertEntry(DiaryEntry(title = name, content = "", isFolder = true, parentId = currentFolderId)) }
-            }.setNegativeButton("Cancel", null).show()
+            }.setNegativeButton(getString(R.string.cancel), null).show()
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -544,7 +607,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onPrepareOptionsMenu(menu: Menu): Boolean {
-        val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
+        val prefs = getSharedPreferences("settings", MODE_PRIVATE)
         
         menu.findItem(R.id.action_auto_sync)?.isChecked = prefs.getBoolean("auto_sync", false)
         menu.findItem(R.id.action_biometric_lock)?.isChecked = prefs.getBoolean("biometric_lock", false)
@@ -563,21 +626,21 @@ class MainActivity : AppCompatActivity() {
             R.id.sort_modified -> { updateSort(SortType.MODIFIED); true }
             R.id.action_appearance -> { showAppearanceDialog(); true }
             R.id.action_auto_sync -> { 
-                val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
+                val prefs = getSharedPreferences("settings", MODE_PRIVATE)
                 val newState = !item.isChecked
                 item.isChecked = newState
-                prefs.edit().putBoolean("auto_sync", newState).apply()
-                if (newState && GoogleSignIn.getLastSignedInAccount(this) == null) requestGoogleSignIn(isImport = false)
+                prefs.edit { putBoolean("auto_sync", newState) }
+                if (newState && GoogleSignIn.getLastSignedInAccount(this) == null) requestGoogleSignIn()
                 Toast.makeText(this, if (newState) "Auto-sync enabled" else "Auto-sync disabled", Toast.LENGTH_SHORT).show()
                 true 
             }
             R.id.action_sync -> { showSyncOptionsDialog(); true }
             R.id.action_biometric_lock -> {
-                val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
+                val prefs = getSharedPreferences("settings", MODE_PRIVATE)
                 if (checkBiometricAvailability()) {
                     val newState = !item.isChecked
                     item.isChecked = newState
-                    prefs.edit().putBoolean("biometric_lock", newState).apply()
+                    prefs.edit { putBoolean("biometric_lock", newState) }
                     Toast.makeText(this, if (newState) "Biometric lock enabled" else "Biometric lock disabled", Toast.LENGTH_SHORT).show()
                 }
                 true
@@ -591,18 +654,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showSyncOptionsDialog() {
-        val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
+        val prefs = getSharedPreferences("settings", MODE_PRIVATE)
         val folderId = prefs.getString("drive_folder_id", null)
         val options = if (folderId != null) arrayOf("Sync to current linked folder", "Choose another folder")
                       else arrayOf("Choose folder to sync")
-        AlertDialog.Builder(this).setTitle("Sync to Drive").setItems(options) { _, which ->
-            if (folderId != null && which == 0) requestGoogleSignIn(isImport = false)
+        AlertDialog.Builder(this).setTitle(getString(R.string.action_sync)).setItems(options) { _, which ->
+            if (folderId != null && which == 0) requestGoogleSignIn()
             else requestGoogleSignInForFolderPicker()
         }.show()
     }
 
-    private fun requestGoogleSignIn(isImport: Boolean) {
-        pendingImport = isImport
+    private fun requestGoogleSignIn() {
+        pendingImport = false
         pendingFolderPicker = false
         val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
             .requestEmail().requestScopes(Scope(DriveScopes.DRIVE_FILE)).build()
@@ -619,42 +682,41 @@ class MainActivity : AppCompatActivity() {
     private fun handleSignInResult(data: Intent?) {
         GoogleSignIn.getSignedInAccountFromIntent(data).addOnSuccessListener { account ->
             if (pendingFolderPicker) showDriveFolderPicker(account)
-            else if (pendingImport) importNotesFromDrive(account)
-            else exportNotesToDrive(account)
+            else if (pendingImport) lifecycleScope.launch { driveManager.importNotes(account, database, { Toast.makeText(this@MainActivity, "Import completed", Toast.LENGTH_SHORT).show() }, { Toast.makeText(this@MainActivity, "Import failed: $it", Toast.LENGTH_LONG).show() }) }
+            else lifecycleScope.launch { driveManager.exportNotes(account, database, { Toast.makeText(this@MainActivity, "Sync successful", Toast.LENGTH_SHORT).show() }, { Toast.makeText(this@MainActivity, "Sync failed: $it", Toast.LENGTH_LONG).show() }) }
         }
     }
 
     private fun showDriveFolderPicker(account: GoogleSignInAccount) {
-        lifecycleScope.launch(Dispatchers.IO) { browseDriveFolders(getDriveService(account), "root", "My Drive") }
+        lifecycleScope.launch(Dispatchers.IO) { browseDriveFolders(driveManager.getService(account), "root", "My Drive") }
     }
 
     private suspend fun browseDriveFolders(service: Drive, parentId: String, folderName: String) {
-        val folders = service.files().list()
-            .setQ("'$parentId' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false")
-            .setFields("files(id, name)").execute().files ?: emptyList()
-        withContext(Dispatchers.Main) {
-            val names = folders.map { it.name }.toTypedArray()
-            AlertDialog.Builder(this@MainActivity).setTitle("Folder: $folderName")
-                .setItems(names) { _, i -> lifecycleScope.launch(Dispatchers.IO) { browseDriveFolders(service, folders[i].id, folders[i].name) } }
-                .setPositiveButton("Select this folder") { _, _ ->
-                    getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putString("drive_folder_id", parentId).apply()
-                    lifecycleScope.launch {
-                        database.diaryDao().clearAllDriveIds()
-                        exportNotesToDrive(GoogleSignIn.getLastSignedInAccount(this@MainActivity)!!)
+        driveManager.browseFolders(service, parentId, folderName) { folders ->
+            lifecycleScope.launch(Dispatchers.Main) {
+                val names = folders.map { it.name }.toTypedArray()
+                AlertDialog.Builder(this@MainActivity).setTitle("Folder: $folderName")
+                    .setItems(names) { _, i -> lifecycleScope.launch(Dispatchers.IO) { browseDriveFolders(service, folders[i].id, folders[i].name) } }
+                    .setPositiveButton("Select this folder") { _, _ ->
+                        getSharedPreferences("settings", MODE_PRIVATE).edit { putString("drive_folder_id", parentId) }
+                        lifecycleScope.launch {
+                            database.diaryDao().clearAllDriveIds()
+                            driveManager.exportNotes(GoogleSignIn.getLastSignedInAccount(this@MainActivity)!!, database, { Toast.makeText(this@MainActivity, "Sync successful", Toast.LENGTH_SHORT).show() }, { Toast.makeText(this@MainActivity, "Sync failed: $it", Toast.LENGTH_LONG).show() })
+                        }
                     }
-                }
-                .setNeutralButton("New Folder") { _, _ -> showCreateDriveFolderDialog(service, parentId, folderName) }
-                .setNegativeButton("Cancel", null).show()
+                    .setNeutralButton("New Folder") { _, _ -> showCreateDriveFolderDialog(service, parentId, folderName) }
+                    .setNegativeButton(getString(R.string.cancel), null).show()
+            }
         }
     }
 
     private fun showCreateDriveFolderDialog(service: Drive, parentId: String, currentName: String) {
         val input = EditText(this)
         AlertDialog.Builder(this).setTitle("New Drive Folder").setView(input)
-            .setPositiveButton("Create") { _, _ ->
+            .setPositiveButton(getString(R.string.create)) { _, _ ->
                 val name = input.text.toString().trim()
                 if (name.isNotEmpty()) lifecycleScope.launch(Dispatchers.IO) {
-                    val folder = service.files().create(File().apply { this.name = name; mimeType = "application/vnd.google-apps.folder"; parents = listOf(parentId) }).execute()
+                    val folder = service.files().create(com.google.api.services.drive.model.File().apply { this.name = name; mimeType = "application/vnd.google-apps.folder"; parents = listOf(parentId) }).execute()
                     browseDriveFolders(service, folder.id, folder.name)
                 }
             }.setNegativeButton("Back") { _, _ -> lifecycleScope.launch(Dispatchers.IO) { browseDriveFolders(service, parentId, currentName) } }.show()
@@ -662,14 +724,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateSort(type: SortType) {
         currentSort = type
-        getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putInt("sort_type", type.ordinal).apply()
+        getSharedPreferences("settings", MODE_PRIVATE).edit { putInt("sort_type", type.ordinal) }
         observeEntries()
     }
 
     private fun showAppearanceDialog() {
         val dialogView = layoutInflater.inflate(R.layout.dialog_appearance, null)
         val container = dialogView.findViewById<LinearLayout>(R.id.ll_options_container)
-        val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
+        val prefs = getSharedPreferences("settings", MODE_PRIVATE)
         val currentType = prefs.getInt("appearance_type", 0)
 
         val options = listOf(
@@ -689,7 +751,7 @@ class MainActivity : AppCompatActivity() {
             ivCheck.visibility = if (currentType == type) View.VISIBLE else View.GONE
             
             itemView.setOnClickListener {
-                prefs.edit().putInt("appearance_type", type).apply()
+                prefs.edit { putInt("appearance_type", type) }
                 applyAppearance()
                 dialog.dismiss()
             }
@@ -699,130 +761,39 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyAppearance() {
-        val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
+        val prefs = getSharedPreferences("settings", MODE_PRIVATE)
         val type = prefs.getInt("appearance_type", 0)
         
         val (bgColor, toolbarColor, textColor, textSecondary) = when (type) {
-            1 -> arrayOf(R.color.background_light, R.color.toolbar_white, Color.BLACK, Color.GRAY)
-            2 -> arrayOf(R.color.black, R.color.toolbar_black, Color.WHITE, Color.DKGRAY)
-            else -> arrayOf(R.color.dark_grayish, R.color.toolbar_default, Color.WHITE, R.color.light_gray)
+            1 -> arrayOf(
+                ContextCompat.getColor(this, R.color.background_light),
+                ContextCompat.getColor(this, R.color.toolbar_white),
+                Color.BLACK,
+                Color.GRAY
+            )
+            2 -> arrayOf(
+                ContextCompat.getColor(this, R.color.black),
+                ContextCompat.getColor(this, R.color.toolbar_black),
+                Color.WHITE,
+                Color.LTGRAY
+            )
+            else -> arrayOf(
+                ContextCompat.getColor(this, R.color.dark_grayish),
+                ContextCompat.getColor(this, R.color.toolbar_default),
+                Color.WHITE,
+                ContextCompat.getColor(this, R.color.light_gray)
+            )
         }
 
-        mainLayout.setBackgroundColor(ContextCompat.getColor(this, bgColor as Int))
-        toolbar.setBackgroundColor(ContextCompat.getColor(this, toolbarColor as Int))
-        tvMainTitle.setTextColor(textColor as Int)
+        mainLayout.setBackgroundColor(bgColor)
+        toolbar.setBackgroundColor(toolbarColor)
+        tvMainTitle.setTextColor(textColor)
         
         toolbar.overflowIcon?.setTint(textColor)
         
-        findViewById<TextView>(R.id.tv_empty_title).setTextColor(textSecondary as Int)
+        findViewById<TextView>(R.id.tv_empty_title).setTextColor(textSecondary)
         findViewById<TextView>(R.id.tv_empty_subtitle).setTextColor(textSecondary)
-    }
-
-    private fun getDriveService(account: GoogleSignInAccount): Drive {
-        val credential = GoogleAccountCredential.usingOAuth2(this, Collections.singleton(DriveScopes.DRIVE_FILE)).apply { selectedAccount = account.account }
-        return Drive.Builder(NetHttpTransport(), GsonFactory.getDefaultInstance(), credential).setApplicationName("Private Diary").build()
-    }
-
-    private fun exportNotesToDrive(account: GoogleSignInAccount) {
-        lifecycleScope.launch(Dispatchers.IO) {
-            try {
-                val service = getDriveService(account)
-                val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
-                var rootId = prefs.getString("drive_folder_id", null) ?: run {
-                    val id = service.files().list().setQ("name = 'Private Diary' and mimeType = 'application/vnd.google-apps.folder' and trashed = false").execute().files.firstOrNull()?.id
-                        ?: service.files().create(File().apply { name = "Private Diary"; mimeType = "application/vnd.google-apps.folder" }).setFields("id").execute().id
-                    prefs.edit().putString("drive_folder_id", id).apply()
-                    id
-                }
-                
-                val mediaFolderId = getOrCreateMediaFolder(service, rootId)
-                val allEntries = database.diaryDao().getAllEntriesList()
-                val folderMap = mutableMapOf<Int?, String>().apply { put(null, rootId!!) }
-                
-                allEntries.sortedByDescending { it.isFolder }.forEach { entry ->
-                    val parentDriveId = folderMap[entry.parentId] ?: rootId
-                    var driveId = entry.driveFileId ?: service.files().list().setQ("name = '${entry.title}${if (entry.isFolder) "" else ".txt"}' and '$parentDriveId' in parents and trashed = false").execute().files.firstOrNull()?.id
-                    if (entry.isFolder) {
-                        if (driveId == null) driveId = service.files().create(File().apply { name = entry.title; mimeType = "application/vnd.google-apps.folder"; parents = listOf(parentDriveId) }).setFields("id").execute().id
-                        folderMap[entry.id] = driveId!!
-                    } else {
-                        syncImagesInContent(service, entry.content, mediaFolderId)
-                        val content = ByteArrayContent.fromString("text/plain", entry.content)
-                        if (driveId == null) driveId = service.files().create(File().apply { name = "${entry.title}.txt"; parents = listOf(parentDriveId) }, content).setFields("id").execute().id
-                        else service.files().update(driveId, null, content).execute()
-                    }
-                    if (driveId != entry.driveFileId) database.diaryDao().insertEntry(entry.copy(driveFileId = driveId))
-                }
-                withContext(Dispatchers.Main) { Toast.makeText(this@MainActivity, "Sync successful", Toast.LENGTH_SHORT).show() }
-            } catch (e: Exception) { withContext(Dispatchers.Main) { Toast.makeText(this@MainActivity, "Sync failed: ${e.message}", Toast.LENGTH_LONG).show() } }
-        }
-    }
-
-    private fun getOrCreateMediaFolder(service: Drive, rootId: String): String {
-        val q = "name = '.media' and '$rootId' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false"
-        val existing = service.files().list().setQ(q).setFields("files(id)").execute().files
-        return if (existing.isNotEmpty()) existing[0].id
-        else {
-            val folderMetadata = File().apply { name = ".media"; mimeType = "application/vnd.google-apps.folder"; parents = listOf(rootId) }
-            service.files().create(folderMetadata).setFields("id").execute().id
-        }
-    }
-
-    private fun syncImagesInContent(service: Drive, content: String, mediaFolderId: String) {
-        "!\\[Image\\]\\((.*?)\\)".toRegex().findAll(content).forEach { match ->
-            val localPath = match.groups[1]?.value ?: return@forEach
-            val file = java.io.File(localPath)
-            if (file.exists()) {
-                val q = "name = '${file.name}' and '$mediaFolderId' in parents and trashed = false"
-                if (service.files().list().setQ(q).setFields("files(id)").execute().files.isEmpty()) {
-                    val metadata = File().apply { name = file.name; parents = listOf(mediaFolderId) }
-                    service.files().create(metadata, FileContent("image/jpeg", file)).execute()
-                }
-            }
-        }
-    }
-
-    private fun importNotesFromDrive(account: GoogleSignInAccount) {
-        lifecycleScope.launch(Dispatchers.IO) {
-            try {
-                val service = getDriveService(account)
-                val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
-                val rootId = prefs.getString("drive_folder_id", null) ?: service.files().list().setQ("name = 'Private Diary' and mimeType = 'application/vnd.google-apps.folder' and trashed = false").execute().files.firstOrNull()?.id ?: "root"
-                val mediaFolderId = getOrCreateMediaFolder(service, rootId)
-                importFolderRecursive(service, rootId, null, mediaFolderId)
-                withContext(Dispatchers.Main) { Toast.makeText(this@MainActivity, "Import completed", Toast.LENGTH_SHORT).show() }
-            } catch (e: Exception) { withContext(Dispatchers.Main) { Toast.makeText(this@MainActivity, "Import failed: ${e.message}", Toast.LENGTH_LONG).show() } }
-        }
-    }
-
-    private suspend fun importFolderRecursive(service: Drive, driveId: String, localParentId: Int?, mediaFolderId: String) {
-        service.files().list().setQ("'$driveId' in parents and trashed = false").setFields("files(id, name, mimeType)").execute().files?.forEach { file ->
-            if (file.mimeType == "application/vnd.google-apps.folder") {
-                if (file.name == ".media") return@forEach
-                val localId = database.diaryDao().getAllEntriesList().find { it.driveFileId == file.id }?.id ?: database.diaryDao().insertEntry(DiaryEntry(title = file.name, content = "", isFolder = true, parentId = localParentId, driveFileId = file.id)).toInt()
-                importFolderRecursive(service, file.id, localId, mediaFolderId)
-            } else if (file.mimeType == "text/plain" || file.name.endsWith(".txt")) {
-                val content = service.files().get(file.id).executeMediaAsInputStream().bufferedReader().use { it.readText() }
-                downloadImagesInContent(service, content, mediaFolderId)
-                val title = file.name.removeSuffix(".txt")
-                val existing = database.diaryDao().getAllEntriesList().find { it.driveFileId == file.id }
-                if (existing != null) database.diaryDao().insertEntry(existing.copy(title = title, content = content, parentId = localParentId))
-                else database.diaryDao().insertEntry(DiaryEntry(title = title, content = content, isFolder = false, parentId = localParentId, driveFileId = file.id))
-            }
-        }
-    }
-
-    private fun downloadImagesInContent(service: Drive, content: String, mediaFolderId: String) {
-        "!\\[Image\\]\\((.*?)\\)".toRegex().findAll(content).forEach { match ->
-            val localPath = match.groups[1]?.value ?: return@forEach
-            val file = java.io.File(localPath)
-            if (!file.exists()) {
-                val q = "name = '${file.name}' and '$mediaFolderId' in parents and trashed = false"
-                service.files().list().setQ(q).setFields("files(id)").execute().files.firstOrNull()?.let { driveFile ->
-                    file.parentFile?.mkdirs()
-                    FileOutputStream(file).use { service.files().get(driveFile.id).executeMediaAndDownloadTo(it) }
-                }
-            }
-        }
+        
+        if (folderStack.isNotEmpty()) toolbar.navigationIcon?.setTint(textColor)
     }
 }

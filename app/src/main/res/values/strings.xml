@@ -4,8 +4,8 @@
     <string name="import_from_drive">Import from Drive</string>
     <string name="new_entry_title">New Diary Entry</string>
     <string name="new_entry_content">Write your thoughts here...</string>
-    <string name="empty_state_title">Your diary is empty</string>
-    <string name="empty_state_subtitle">Tap + to start writing</string>
+    <string name="empty_state_title">This folder is empty</string>
+    <string name="empty_state_subtitle">Tap + to add something new</string>
     <string name="save_entry">Save Entry</string>
     <string name="action_search">Search</string>
     <string name="action_settings">Settings</string>
@@ -81,16 +81,16 @@
     <string name="appearance_white">Pure White</string>
     <string name="appearance_black">Complete Black</string>
 
-    <string name="action_biometric_lock">Biometric Lock</string>
-    <string name="biometric_prompt_title">Biometric Authentication</string>
-    <string name="biometric_prompt_subtitle">Unlock Private Diary</string>
+    <string name="action_biometric_lock">Fingerprint / Face Lock</string>
+    <string name="biometric_prompt_title">Security Authentication</string>
+    <string name="biometric_prompt_subtitle">Unlock using Fingerprint or Face Recognition</string>
     <string name="biometric_prompt_negative_button">Cancel</string>
     <string name="biometric_error_no_hardware">No biometric hardware found.</string>
     <string name="biometric_error_hw_unavailable">Biometric hardware is currently unavailable.</string>
     <string name="biometric_error_none_enrolled">No biometrics enrolled on this device.</string>
 
     <string name="about_features_label">Key Features</string>
-    <string name="about_features_content">• Secure local storage\n• Google Drive synchronization\n• Biometric lock protection\n• Customizable appearances\n• Folder organization\n• Rich text formatting</string>
+    <string name="about_features_content">• Secure local storage\n• Google Drive synchronization\n• Biometric lock (Fingerprint/Face)\n• Customizable appearances\n• Folder organization\n• Rich text formatting</string>
     <string name="about_version_label">Version %1$s</string>
     <string name="about_contact_label">Feedback &amp; Support</string>
     <string name="about_contact_content">If you have any feedback or concerns, please contact us at:</string>
@@ -98,4 +98,9 @@
     <string name="about_developer">Developer: Gabriel Miel</string>
     <string name="action_set_drive_folder">Change Drive Folder Name</string>
     <string name="drive_folder_name_hint">Folder Name (e.g. My Diary)</string>
+
+    <string name="apply_to_all">Apply to all files</string>
+    <string name="root_folder_name">(/)</string>
+    <string name="move_to">Move to...</string>
+    <string name="folder_picker_location">Location: %1$s</string>
 </resources>
