@@ -5,19 +5,26 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.text.Editable
+import android.text.InputType
+import android.text.Layout
 import android.text.Spannable
 import android.text.SpannableStringBuilder
 import android.text.TextWatcher
+import android.text.style.AlignmentSpan
 import android.text.style.ImageSpan
 import android.util.TypedValue
+import android.view.ActionMode
 import android.view.Menu
 import android.view.MenuItem
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewTreeObserver
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.CheckBox
@@ -40,6 +47,7 @@ import androidx.core.content.edit
 import androidx.core.graphics.toColorInt
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.widget.NestedScrollView
 import androidx.lifecycle.lifecycleScope
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount
@@ -88,6 +96,7 @@ class EditEntryActivity : AppCompatActivity() {
     private lateinit var tvTimeSmall: TextView
     private lateinit var appBar: AppBarLayout
     private lateinit var mainLayout: View
+    private lateinit var scrollView: NestedScrollView
     
     private var saveJob: Job? = null
     private var isInitializing = true
@@ -102,12 +111,54 @@ class EditEntryActivity : AppCompatActivity() {
                 val localUri = saveImageToInternalStorage(it)
                 if (localUri != null) {
                     launch(Dispatchers.Main) {
-                        val currentText = etContent.text.toString()
-                        val prefix = if (currentText.isNotEmpty() && !currentText.endsWith("\n")) "\n\n" else if (currentText.isNotEmpty()) "\n" else ""
-                        etContent.text.append("${prefix}![Image]($localUri)\n\n")
+                        val editable = etContent.text
+                        val selectionStart = etContent.selectionStart
+                        
+                        // Copying Google Docs: Ensure image is on its own block line.
+                        // We use \n to keep it tight.
+                        val prefix = if (selectionStart > 0 && editable[selectionStart - 1] != '\n') "\n" else ""
+                        
+                        // Default to Large block. A trailing space ' ' ensures the caret stays small on the new line.
+                        val imageMarkdown = "![Image|Large]($localUri)"
+                        val insertion = "${prefix}${imageMarkdown}\n "
+                        
+                        editable.insert(selectionStart, insertion)
                         renderImages()
-                        Toast.makeText(this@EditEntryActivity, "Photo added", Toast.LENGTH_SHORT).show()
+                        
+                        // Position caret on the new line below the image (Google Docs style)
+                        etContent.requestFocus()
+                        etContent.setSelection(selectionStart + insertion.length)
+                        
+                        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                        imm.showSoftInput(etContent, InputMethodManager.SHOW_IMPLICIT)
+                        
+                        // Center the focus: scroll so the caret line is in the middle of the screen
+                        scrollToCaret(true)
+
+                        Toast.makeText(this@EditEntryActivity, getString(R.string.photo_added), Toast.LENGTH_SHORT).show()
                     }
+                }
+            }
+        }
+    }
+
+    private fun scrollToCaret(smooth: Boolean = true) {
+        etContent.post {
+            val layout = etContent.layout
+            if (layout != null) {
+                val offset = etContent.selectionStart
+                val line = layout.getLineForOffset(offset)
+                val lineTop = layout.getLineTop(line)
+                val lineBottom = layout.getLineBottom(line)
+                
+                val cursorYInEditText = (lineTop + lineBottom) / 2
+                val cursorYInScrollView = cursorYInEditText + etContent.top
+                
+                val targetScrollY = cursorYInScrollView - (scrollView.height / 2)
+                if (smooth) {
+                    scrollView.smoothScrollTo(0, targetScrollY.coerceAtLeast(0))
+                } else {
+                    scrollView.scrollTo(0, targetScrollY.coerceAtLeast(0))
                 }
             }
         }
@@ -136,13 +187,22 @@ class EditEntryActivity : AppCompatActivity() {
 
         mainLayout = findViewById(R.id.main)
         appBar = findViewById(R.id.app_bar)
+        scrollView = findViewById(R.id.nested_scroll_view)
         val toolbar = findViewById<MaterialToolbar>(R.id.toolbar)
         setSupportActionBar(toolbar)
         toolbar.setNavigationOnClickListener { finish() }
 
-        ViewCompat.setOnApplyWindowInsetsListener(mainLayout) { v, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(mainLayout) { _, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, 0)
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            
+            // Padding for the root container (left/top/right)
+            mainLayout.setPadding(systemBars.left, systemBars.top, systemBars.right, 0)
+            
+            // Apply bottom padding directly to the ScrollView for better IME handling
+            val bottomInset = if (ime.bottom > 0) ime.bottom else systemBars.bottom
+            scrollView.setPadding(0, 0, 0, bottomInset)
+            
             insets
         }
 
@@ -163,9 +223,47 @@ class EditEntryActivity : AppCompatActivity() {
             imm.showSoftInput(etContent, InputMethodManager.SHOW_IMPLICIT)
         }
 
-        applyTextPreferences()
+        // Tap to Edit: Open options when image is tapped
+        etContent.setOnTouchListener { v, event ->
+            var handled = false
+            if (event.action == MotionEvent.ACTION_UP) {
+                val x = event.x.toInt() - etContent.totalPaddingLeft + etContent.scrollX
+                val y = event.y.toInt() - etContent.totalPaddingTop + etContent.scrollY
+                
+                val layout = etContent.layout
+                if (layout != null) {
+                    val line = layout.getLineForVertical(y)
+                    val offset = layout.getOffsetForHorizontal(line, x.toFloat())
+                    
+                    val spans = etContent.text.getSpans(offset, offset, ImageSpan::class.java)
+                    if (spans.isNotEmpty()) {
+                        val start = etContent.text.getSpanStart(spans[0])
+                        val end = etContent.text.getSpanEnd(spans[0])
+                        showImageOptionsDialog(start, end)
+                        handled = true
+                    }
+                }
+            }
+            if (!handled && event.action == MotionEvent.ACTION_UP) {
+                v.performClick()
+            }
+            handled
+        }
+
+        // Ensure cursor remains visible when keyboard pops up or content changes
+        etContent.viewTreeObserver.addOnGlobalLayoutListener {
+            val r = Rect()
+            mainLayout.getWindowVisibleDisplayFrame(r)
+            val screenHeight = mainLayout.rootView.height
+            val keypadHeight = screenHeight - r.bottom
+            if (keypadHeight > screenHeight * 0.15) { // Keyboard is likely visible
+                scrollToCaret(false)
+            }
+        }
+
         applyAppearance()
         setupAutoHideHeader()
+        setupContextualMenu()
 
         if (entryId != -1) {
             lifecycleScope.launch {
@@ -192,12 +290,85 @@ class EditEntryActivity : AppCompatActivity() {
             }
         } else {
             isInitializing = false
+            applyTextPreferences()
             undoStack.push("")
             updateCounts("")
             val now = System.currentTimeMillis()
             lastSavedTimestamp = now
             updateDateDisplay(now)
             setupAutoSave()
+        }
+    }
+
+    private fun showImageOptionsDialog(start: Int, end: Int) {
+        val text = etContent.text.toString()
+        if (start < 0 || end > text.length) return
+        val markdown = text.substring(start, end)
+        val regex = "!\\[Image(?:\\|(Small|Medium|Large))?\\]\\((.*?)\\)".toRegex()
+        val match = regex.find(markdown) ?: return
+        val path = match.groups[2]?.value ?: ""
+
+        val options = arrayOf(
+            getString(R.string.photo_small),
+            getString(R.string.photo_medium),
+            getString(R.string.photo_large),
+            getString(R.string.photo_delete)
+        )
+        AlertDialog.Builder(this)
+            .setTitle(R.string.photo_options)
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> updateImageSize(path, "Small", start, end)
+                    1 -> updateImageSize(path, "Medium", start, end)
+                    2 -> updateImageSize(path, "Large", start, end)
+                    3 -> deleteImage(start, end)
+                }
+            }
+            .show()
+    }
+
+    private fun updateImageSize(path: String, newSize: String, start: Int, end: Int) {
+        val text = etContent.text
+        if (text is Editable) {
+            val newMarkdown = "![Image|$newSize]($path)"
+            text.replace(start, end, newMarkdown)
+            renderImages()
+            scheduleSave()
+        }
+    }
+
+    private fun deleteImage(start: Int, end: Int) {
+        val text = etContent.text
+        if (text is Editable) {
+            var rangeStart = start
+            var rangeEnd = end
+            if (rangeStart > 0 && text[rangeStart - 1] == '\n') rangeStart--
+            if (rangeEnd < text.length && text[rangeEnd] == '\n') rangeEnd++
+            text.delete(rangeStart, rangeEnd)
+            renderImages()
+            scheduleSave()
+        }
+    }
+
+    private fun setupContextualMenu() {
+        etContent.customSelectionActionModeCallback = object : ActionMode.Callback {
+            override fun onCreateActionMode(mode: ActionMode?, menu: Menu?): Boolean {
+                menu?.add(Menu.NONE, 100, Menu.NONE, getString(R.string.action_style))
+                return true
+            }
+
+            override fun onPrepareActionMode(mode: ActionMode?, menu: Menu?): Boolean = false
+
+            override fun onActionItemClicked(mode: ActionMode?, item: MenuItem?): Boolean {
+                if (item?.itemId == 100) {
+                    showStylesModal()
+                    mode?.finish()
+                    return true
+                }
+                return false
+            }
+
+            override fun onDestroyActionMode(mode: ActionMode?) {}
         }
     }
 
@@ -209,13 +380,17 @@ class EditEntryActivity : AppCompatActivity() {
 
         val text = etContent.text.toString()
         val spannable = SpannableStringBuilder(text)
-        val regex = "!\\[Image\\]\\((.*?)\\)".toRegex()
+        val regex = "!\\[Image(?:\\|(Small|Medium|Large))?\\]\\((.*?)\\)".toRegex()
         
         val maxWidth = etContent.width - etContent.paddingLeft - etContent.paddingRight
+        val displayHeight = resources.displayMetrics.heightPixels
+        val maxHeight = (displayHeight * 0.6f).toInt() // Max 60% of screen height to ensure caret is visible
+        
         if (maxWidth <= 0) return
 
         regex.findAll(text).forEach { match ->
-            val path = match.groups[1]?.value ?: return@forEach
+            val sizeStr = match.groups[1]?.value ?: "Large"
+            val path = match.groups[2]?.value ?: return@forEach
             val file = java.io.File(path)
             if (file.exists()) {
                 try {
@@ -227,17 +402,36 @@ class EditEntryActivity : AppCompatActivity() {
                     
                     if (outWidth > 0 && outHeight > 0) {
                         val ratio = outHeight.toFloat() / outWidth.toFloat()
-                        val targetHeight = (maxWidth * ratio).toInt()
+                        
+                        var targetWidth = when(sizeStr) {
+                            "Small" -> (maxWidth * 0.35f).toInt()
+                            "Medium" -> (maxWidth * 0.65f).toInt()
+                            else -> maxWidth
+                        }
+                        var targetHeight = (targetWidth * ratio).toInt()
+                        
+                        // Handle Portrait photos: limit height so they don't dominate the viewport
+                        if (targetHeight > maxHeight) {
+                            targetHeight = maxHeight
+                            targetWidth = (targetHeight / ratio).toInt()
+                        }
                         
                         val sampledOptions = BitmapFactory.Options().apply {
-                            inSampleSize = calculateInSampleSize(options, maxWidth, targetHeight)
+                            inSampleSize = calculateInSampleSize(options, targetWidth, targetHeight)
                         }
                         val bitmap = BitmapFactory.decodeFile(path, sampledOptions)
                         
                         if (bitmap != null) {
-                            val scaledBitmap = Bitmap.createScaledBitmap(bitmap, maxWidth, targetHeight, true)
+                            val scaledBitmap = Bitmap.createScaledBitmap(bitmap, targetWidth, targetHeight, true)
+                            // ALIGN_BOTTOM aligns the image with the text baseline (keeps caret small if on same line)
                             val span = ImageSpan(this, scaledBitmap, ImageSpan.ALIGN_BOTTOM)
-                            spannable.setSpan(span, match.range.first, match.range.last + 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                            val start = match.range.first
+                            val end = match.range.last + 1
+                            
+                            spannable.setSpan(span, start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                            
+                            // Align center for the block-based feel
+                            spannable.setSpan(AlignmentSpan.Standard(Layout.Alignment.ALIGN_CENTER), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
                         }
                     }
                 } catch (e: Exception) { e.printStackTrace() }
@@ -249,7 +443,11 @@ class EditEntryActivity : AppCompatActivity() {
         
         isInitializing = true
         etContent.setText(spannable)
-        etContent.setSelection(selectionStart.coerceAtMost(spannable.length), selectionEnd.coerceAtMost(spannable.length))
+        try {
+            etContent.setSelection(selectionStart.coerceAtMost(spannable.length), selectionEnd.coerceAtMost(spannable.length))
+        } catch (e: Exception) {
+            etContent.setSelection(spannable.length)
+        }
         isInitializing = false
     }
 
@@ -274,6 +472,14 @@ class EditEntryActivity : AppCompatActivity() {
             showBiometricPrompt()
         } else {
             mainLayout.visibility = View.VISIBLE
+        }
+        applyTextPreferences()
+    }
+
+    private fun hideKeyboard() {
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        currentFocus?.let {
+            imm.hideSoftInputFromWindow(it.windowToken, 0)
         }
     }
 
@@ -322,11 +528,20 @@ class EditEntryActivity : AppCompatActivity() {
         val fontColor = currentEntryFontColor ?: prefs.getInt("font_color", Color.WHITE)
         val lineSpacing = currentEntryLineSpacing ?: prefs.getFloat("line_spacing", 1.2f)
         val fontStyle = currentEntryFontStyle ?: prefs.getString("font_style", "SANS_SERIF")
+        val spellCheckEnabled = prefs.getBoolean("spell_checker", true)
 
         etContent.setTextSize(TypedValue.COMPLEX_UNIT_SP, fontSize)
         etContent.setTextColor(fontColor)
         etContent.setLineSpacing(0f, lineSpacing)
         
+        // Handle Spell Checker / Auto Correct Toggle
+        val baseInputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        etContent.inputType = if (spellCheckEnabled) {
+            baseInputType or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
+        } else {
+            baseInputType or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        }
+
         etContent.typeface = when (fontStyle) {
             "SERIF" -> Typeface.SERIF
             "MONOSPACE" -> Typeface.MONOSPACE
@@ -361,16 +576,44 @@ class EditEntryActivity : AppCompatActivity() {
         return true
     }
 
+    override fun onPrepareOptionsMenu(menu: Menu): Boolean {
+        menu.findItem(R.id.action_redo)?.isVisible = redoStack.isNotEmpty()
+        return super.onPrepareOptionsMenu(menu)
+    }
+
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
             R.id.action_undo -> { performUndo(); true }
             R.id.action_redo -> { performRedo(); true }
+            R.id.action_templates -> { showTemplatesDialog(); true }
             R.id.action_styles -> { showStylesModal(); true }
             R.id.action_word_count -> { showWordCountModal(); true }
             R.id.action_add_photo -> { photoPickerLauncher.launch("image/*"); true }
             R.id.action_share_entry -> { shareEntry(); true }
             else -> super.onOptionsItemSelected(item)
         }
+    }
+
+    private fun showTemplatesDialog() {
+        val templates = arrayOf(
+            getString(R.string.template_1),
+            getString(R.string.template_2),
+            getString(R.string.template_3),
+            getString(R.string.template_4),
+            getString(R.string.template_5)
+        )
+        
+        AlertDialog.Builder(this)
+            .setTitle(R.string.select_template)
+            .setItems(templates) { _, which ->
+                val templateText = templates[which]
+                val currentText = etContent.text.toString()
+                val prefix = if (currentText.isNotEmpty()) "\n\n" else ""
+                etContent.text.append("$prefix$templateText\n")
+                etContent.setSelection(etContent.text.length)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     private fun performUndo() {
@@ -384,7 +627,8 @@ class EditEntryActivity : AppCompatActivity() {
             renderImages()
             updateCounts(previousText)
             isUndoingOrRedoing = false
-        } else Toast.makeText(this, "Nothing to undo", Toast.LENGTH_SHORT).show()
+            invalidateOptionsMenu()
+        } else Toast.makeText(this, getString(R.string.nothing_to_undo), Toast.LENGTH_SHORT).show()
     }
 
     private fun performRedo() {
@@ -397,7 +641,8 @@ class EditEntryActivity : AppCompatActivity() {
             renderImages()
             updateCounts(textToRedo)
             isUndoingOrRedoing = false
-        } else Toast.makeText(this, "Nothing to redo", Toast.LENGTH_SHORT).show()
+            invalidateOptionsMenu()
+        } else Toast.makeText(this, getString(R.string.nothing_to_redo), Toast.LENGTH_SHORT).show()
     }
 
     private fun showStylesModal() {
@@ -447,8 +692,6 @@ class EditEntryActivity : AppCompatActivity() {
                 "BLACK" -> Typeface.create("sans-serif-black", Typeface.NORMAL)
                 else -> Typeface.SANS_SERIF
             }
-            sbFontSize.thumbTintList = android.content.res.ColorStateList.valueOf(currentFontColor)
-            sbLineSpacing.thumbTintList = android.content.res.ColorStateList.valueOf(currentFontColor)
             updateGradients()
         }
 
@@ -517,11 +760,11 @@ class EditEntryActivity : AppCompatActivity() {
         btnToggle.setOnClickListener {
             if (layoutCustom.visibility == View.GONE) {
                 layoutCustom.visibility = View.VISIBLE
-                btnToggle.text = "SUGGESTIONS"
+                btnToggle.text = getString(R.string.btn_suggestions)
                 dialogView.findViewById<GridLayout>(R.id.gl_color_presets).visibility = View.GONE
             } else {
                 layoutCustom.visibility = View.GONE
-                btnToggle.text = "CUSTOMIZE"
+                btnToggle.text = getString(R.string.btn_customize)
                 dialogView.findViewById<GridLayout>(R.id.gl_color_presets).visibility = View.VISIBLE
             }
         }
@@ -583,8 +826,8 @@ class EditEntryActivity : AppCompatActivity() {
         val minutes = roundedTotalSeconds / 60
         val seconds = roundedTotalSeconds % 60
         
-        val minStr = if (minutes == 1) "minute" else "minutes"
-        val secStr = if (seconds == 1) "second" else "seconds"
+        val minStr = if (minutes == 1) getString(R.string.unit_minute) else getString(R.string.unit_minutes)
+        val secStr = if (seconds == 1) getString(R.string.unit_second) else getString(R.string.unit_seconds)
         
         val readingTimeStr = when {
             minutes > 0 && seconds > 0 -> "$minutes $minStr $seconds $secStr"
@@ -592,15 +835,15 @@ class EditEntryActivity : AppCompatActivity() {
             else -> "$seconds $secStr"
         }
 
-        val stats = "words:\n$words\n\n" +
-                    "characters (without spaces):\n$charsWithoutSpaces\n\n" +
-                    "characters (with spaces):\n$charsWithSpaces\n\n" +
-                    "Estimated Reading Time:\n$readingTimeStr"
+        val stats = getString(R.string.stat_words_label, words) +
+                    getString(R.string.stat_chars_no_spaces_label, charsWithoutSpaces) +
+                    getString(R.string.stat_chars_with_spaces_label, charsWithSpaces) +
+                    getString(R.string.stat_reading_time_label, readingTimeStr)
         
         AlertDialog.Builder(this)
-            .setTitle("STATISTICS")
+            .setTitle(R.string.statistics_title)
             .setMessage(stats)
-            .setPositiveButton("OK", null)
+            .setPositiveButton(R.string.ok, null)
             .show()
     }
 
@@ -610,7 +853,7 @@ class EditEntryActivity : AppCompatActivity() {
             putExtra(Intent.EXTRA_SUBJECT, etTitle.text.toString())
             putExtra(Intent.EXTRA_TEXT, "${etTitle.text}\n\n${etContent.text}")
         }
-        startActivity(Intent.createChooser(intent, "Share via"))
+        startActivity(Intent.createChooser(intent, getString(R.string.share_via)))
     }
 
     private fun setupAutoSave() {
@@ -624,7 +867,10 @@ class EditEntryActivity : AppCompatActivity() {
                         updateCounts(text)
                         if (!isUndoingOrRedoing && (undoStack.isEmpty() || undoStack.peek() != text)) {
                             undoStack.push(text)
-                            redoStack.clear()
+                            if (redoStack.isNotEmpty()) {
+                                redoStack.clear()
+                                invalidateOptionsMenu()
+                            }
                         }
                     }
                     scheduleSave()
@@ -637,7 +883,7 @@ class EditEntryActivity : AppCompatActivity() {
 
     private fun updateCounts(text: String) {
         val words = if (text.isBlank()) 0 else text.trim().split("\\s+".toRegex()).size
-        tvWordCountSmall.text = "$words words"
+        tvWordCountSmall.text = getString(R.string.label_word_count, words)
     }
 
     private fun updateDateDisplay(timestamp: Long) {
@@ -652,6 +898,9 @@ class EditEntryActivity : AppCompatActivity() {
     }
 
     private suspend fun saveEntry(updateTimestamp: Boolean = false) {
+        // Prevention: Never save if metadata is still loading
+        if (isInitializing && entryId != -1) return
+
         val title = etTitle.text.toString().trim()
         val content = etContent.text.toString().trim()
         if (title.isEmpty() && content.isEmpty() && entryId == -1) return
@@ -722,8 +971,8 @@ class EditEntryActivity : AppCompatActivity() {
     }
 
     private fun syncImagesInContent(service: Drive, content: String, mediaFolderId: String) {
-        "!\\[Image\\]\\((.*?)\\)".toRegex().findAll(content).forEach { match ->
-            val localPath = match.groups[1]?.value ?: return@forEach
+        "!\\[Image(?:\\|(?:Small|Medium|Large))?\\]\\((.*?)\\)".toRegex().findAll(content).forEach { match ->
+            val localPath = match.groups[2]?.value ?: return@forEach
             val file = java.io.File(localPath)
             if (file.exists()) {
                 val q = "name = '${file.name}' and '$mediaFolderId' in parents and trashed = false"
@@ -743,6 +992,11 @@ class EditEntryActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         saveJob?.cancel()
-        lifecycleScope.launch { saveEntry(updateTimestamp = true) }
+        lifecycleScope.launch { 
+            // Skip save in onPause if still initializing to prevent color reset
+            if (!isInitializing || entryId == -1) {
+                saveEntry(updateTimestamp = true) 
+            }
+        }
     }
 }

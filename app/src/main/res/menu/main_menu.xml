@@ -9,6 +9,12 @@
         app:showAsAction="collapseActionView|ifRoom" />
 
     <item
+        android:id="@+id/action_sync_cloud"
+        android:icon="@drawable/ic_import"
+        android:title="@string/action_sync"
+        app:showAsAction="ifRoom" />
+
+    <item
         android:id="@+id/action_sort"
         android:title="@string/action_sort"
         app:showAsAction="never">
@@ -33,41 +39,10 @@
     <item
         android:id="@+id/action_settings"
         android:title="@string/action_settings"
-        app:showAsAction="never">
-        <menu>
-            <item
-                android:id="@+id/action_appearance"
-                android:title="@string/action_appearance" />
-            <item
-                android:id="@+id/action_auto_sync"
-                android:title="@string/action_auto_sync"
-                android:checkable="true" />
-            <item
-                android:id="@+id/action_sync"
-                android:title="@string/action_sync" />
-            <item
-                android:id="@+id/action_set_drive_folder"
-                android:title="@string/action_set_drive_folder" />
-            <item
-                android:id="@+id/action_biometric_lock"
-                android:title="@string/action_biometric_lock"
-                android:checkable="true" />
-            <item
-                android:id="@+id/action_terms"
-                android:title="@string/terms_and_conditions" />
-            <item
-                android:id="@+id/action_privacy"
-                android:title="@string/privacy_policy" />
-        </menu>
-    </item>
+        app:showAsAction="never" />
 
     <item
         android:id="@+id/action_help"
         android:title="@string/action_help"
-        app:showAsAction="never" />
-
-    <item
-        android:id="@+id/action_about"
-        android:title="@string/action_about"
         app:showAsAction="never" />
 </menu>

@@ -1,5 +1,6 @@
 package com.example.privatediary
 
+import android.graphics.Color
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -18,6 +19,15 @@ class DiaryAdapter(
     private val onMoreClick: (View, DiaryEntry) -> Unit
 ) : ListAdapter<DiaryEntry, DiaryAdapter.DiaryViewHolder>(DiaryDiffCallback()) {
 
+    private var primaryTextColor: Int = Color.WHITE
+    private var secondaryTextColor: Int = Color.parseColor("#AAAAAA")
+
+    fun updateTextColor(primary: Int, secondary: Int) {
+        this.primaryTextColor = primary
+        this.secondaryTextColor = secondary
+        notifyDataSetChanged()
+    }
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): DiaryViewHolder {
         val view = LayoutInflater.from(parent.context)
             .inflate(R.layout.item_diary, parent, false)
@@ -25,7 +35,7 @@ class DiaryAdapter(
     }
 
     override fun onBindViewHolder(holder: DiaryViewHolder, position: Int) {
-        holder.bind(getItem(position))
+        holder.bind(getItem(position), primaryTextColor, secondaryTextColor)
     }
 
     class DiaryViewHolder(
@@ -40,12 +50,15 @@ class DiaryAdapter(
         private val dateFormat = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault())
         private val timeFormat = SimpleDateFormat("h:mm a", Locale.getDefault())
 
-        fun bind(entry: DiaryEntry) {
+        fun bind(entry: DiaryEntry, primaryColor: Int, secondaryColor: Int) {
             tvTitle.text = entry.title.ifEmpty { "Untitled" }
+            tvTitle.setTextColor(primaryColor)
+            
             val dateStr = dateFormat.format(Date(entry.timestamp))
             val timeStr = timeFormat.format(Date(entry.timestamp))
             
             tvSubtitle.text = "$dateStr • $timeStr"
+            tvSubtitle.setTextColor(secondaryColor)
             
             if (entry.isFolder) {
                 ivIcon.setImageResource(R.drawable.ic_folder)
@@ -53,7 +66,16 @@ class DiaryAdapter(
                 ivIcon.setImageResource(R.drawable.ic_document)
             }
             
-            ivIcon.setColorFilter(entry.color)
+            // Fix: If the entry color is white and the theme text is black (White theme),
+            // use the primary text color (black) for visibility.
+            val finalIconColor = if (entry.color == Color.WHITE && primaryColor == Color.BLACK) {
+                primaryColor
+            } else {
+                entry.color
+            }
+            
+            ivIcon.setColorFilter(finalIconColor)
+            btnMore.setColorFilter(secondaryColor)
 
             itemView.setOnClickListener { onClick(entry) }
             btnMore.setOnClickListener { onMore(it, entry) }

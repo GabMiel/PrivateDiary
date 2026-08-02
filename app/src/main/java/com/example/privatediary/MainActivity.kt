@@ -14,6 +14,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.GridLayout
+import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
@@ -26,12 +27,14 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.PopupMenu
 import androidx.appcompat.widget.SearchView
+import androidx.appcompat.widget.SwitchCompat
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.DiffUtil
@@ -119,8 +122,6 @@ class MainActivity : AppCompatActivity() {
         val prefs = getSharedPreferences("settings", MODE_PRIVATE)
         currentSort = SortType.entries[prefs.getInt("sort_type", SortType.MODIFIED.ordinal)]
 
-        applyAppearance()
-
         adapter = DiaryAdapter(
             onEntryClick = { entry ->
                 if (entry.isFolder) { navigateToFolder(entry.id) }
@@ -128,6 +129,8 @@ class MainActivity : AppCompatActivity() {
             },
             onMoreClick = { view, entry -> showItemMenu(view, entry) }
         )
+
+        applyAppearance()
 
         val recyclerView = findViewById<RecyclerView>(R.id.recyclerView)
         recyclerView.layoutManager = LinearLayoutManager(this)
@@ -177,8 +180,12 @@ class MainActivity : AppCompatActivity() {
     private fun showBreadcrumbMenu(view: View) {
         val popup = PopupMenu(this, view)
         popup.menu.add(Menu.NONE, -1, 0, getString(R.string.root_folder_name))
+        
+        // Only show folders other than root if we have them
         folderStack.forEachIndexed { index, pair ->
-            popup.menu.add(Menu.NONE, index, index, pair.second)
+            if (pair.first != null) {
+                popup.menu.add(Menu.NONE, index, index, pair.second)
+            }
         }
         
         popup.setOnMenuItemClickListener { item ->
@@ -216,7 +223,7 @@ class MainActivity : AppCompatActivity() {
         val biometricPrompt = BiometricPrompt(this, executor,
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                    super.onAuthenticationError(errorCode, errString)
+                    super.super.onAuthenticationError(errorCode, errString)
                     if (errorCode != BiometricPrompt.ERROR_NEGATIVE_BUTTON && errorCode != BiometricPrompt.ERROR_USER_CANCELED) {
                         Toast.makeText(this@MainActivity, errString, Toast.LENGTH_SHORT).show()
                     }
@@ -287,9 +294,9 @@ class MainActivity : AppCompatActivity() {
     private fun showColorPickerDialog(entry: DiaryEntry) {
         val dialogView = layoutInflater.inflate(R.layout.dialog_color_presets, null)
         val preview: View = dialogView.findViewById(R.id.v_color_preview)
-        val btnCancel: View = dialogView.findViewById(R.id.btn_cancel)
-        val btnSet: View = dialogView.findViewById(R.id.btn_set)
-        val btnCustomized: View = dialogView.findViewById(R.id.btn_customized)
+        val btnCancel: TextView = dialogView.findViewById(R.id.btn_cancel)
+        val btnSet: TextView = dialogView.findViewById(R.id.btn_set)
+        val btnCustomized: TextView = dialogView.findViewById(R.id.btn_customized)
         val glPresets: GridLayout = dialogView.findViewById(R.id.gl_presets)
 
         var selectedColor = entry.color
@@ -328,9 +335,9 @@ class MainActivity : AppCompatActivity() {
         val vHueBg: View = dialogView.findViewById(R.id.v_hue_bg)
         val vSatBg: View = dialogView.findViewById(R.id.v_saturation_bg)
         val vValBg: View = dialogView.findViewById(R.id.v_value_bg)
-        val btnCancel: View = dialogView.findViewById(R.id.btn_cancel)
-        val btnSet: View = dialogView.findViewById(R.id.btn_set)
-        val btnSuggestions: View = dialogView.findViewById(R.id.btn_suggestions)
+        val btnCancel: TextView = dialogView.findViewById(R.id.btn_cancel)
+        val btnSet: TextView = dialogView.findViewById(R.id.btn_set)
+        val btnSuggestions: TextView = dialogView.findViewById(R.id.btn_suggestions)
 
         var currentColor = entry.color
         val hsv = FloatArray(3)
@@ -447,10 +454,6 @@ class MainActivity : AppCompatActivity() {
                     pickerCurrentParentId = if (pickerFolderStack.isEmpty()) null else pickerFolderStack.last().first
                     updatePickerList(pickerCurrentParentId, rvFolders, tvCurrentPath, pickerFolderStack, entryToMove)
                 }
-            } else if (clickedFolder.id == -2) { // Go to Root Shortcut (/)
-                pickerCurrentParentId = null
-                pickerFolderStack.clear()
-                updatePickerList(pickerCurrentParentId, rvFolders, tvCurrentPath, pickerFolderStack, entryToMove)
             } else { // Go in
                 pickerFolderStack.add(clickedFolder.id to clickedFolder.title)
                 pickerCurrentParentId = clickedFolder.id
@@ -475,8 +478,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updatePickerList(parentId: Int?, rv: RecyclerView, tvPath: TextView, stack: List<Pair<Int?, String>>, entryToMove: DiaryEntry) {
-        val path = if (stack.isEmpty()) getString(R.string.root_folder_name) else getString(R.string.root_folder_name) + " > " + stack.joinToString(" > ") { it.second }
-        tvPath.text = getString(R.string.folder_picker_location, path)
+        val path = if (stack.isEmpty()) "/" else "/" + stack.joinToString("/") { it.second }
+        tvPath.text = path
 
         lifecycleScope.launch {
             val allFolders = database.diaryDao().getAllFolders().first()
@@ -484,10 +487,7 @@ class MainActivity : AppCompatActivity() {
             
             val listToShow = mutableListOf<DiaryEntry>()
             if (parentId != null) {
-                listToShow.add(DiaryEntry(id = -2, title = getString(R.string.root_folder_name), content = "", isFolder = true))
-                listToShow.add(DiaryEntry(id = -1, title = "... (Go Back)", content = "", isFolder = true))
-            } else {
-                listToShow.add(DiaryEntry(id = -2, title = getString(R.string.root_folder_name), content = "", isFolder = true))
+                listToShow.add(DiaryEntry(id = -1, title = "..", content = "", isFolder = true))
             }
             listToShow.addAll(foldersInCurrent)
             (rv.adapter as FolderPickerAdapter).submitList(listToShow)
@@ -496,22 +496,22 @@ class MainActivity : AppCompatActivity() {
 
     private class FolderPickerAdapter(private val onFolderClick: (DiaryEntry?) -> Unit) : ListAdapter<DiaryEntry, FolderPickerAdapter.ViewHolder>(DiffCallback()) {
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
-            val view = LayoutInflater.from(parent.context).inflate(android.R.layout.simple_list_item_1, parent, false)
+            val view = LayoutInflater.from(parent.context).inflate(R.layout.item_folder_picker, parent, false)
             return ViewHolder(view)
         }
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
             val item = getItem(position)
             holder.text.text = item.title
-            holder.text.setTextColor(Color.WHITE)
-            holder.itemView.setOnClickListener {
-                when (item.id) {
-                    -1 -> onFolderClick(null)
-                    -2 -> onFolderClick(item)
-                    else -> onFolderClick(item)
-                }
-            }
+            val defaultColor = ContextCompat.getColor(holder.itemView.context, R.color.teal_picker)
+            val iconColor = if (item.id < 0 || item.color == Color.WHITE || item.color == 0) defaultColor else item.color
+            holder.icon.setColorFilter(iconColor)
+            holder.icon.setImageResource(R.drawable.ic_folder)
+            holder.itemView.setOnClickListener { if (item.id == -1) onFolderClick(null) else onFolderClick(item) }
         }
-        class ViewHolder(view: View) : RecyclerView.ViewHolder(view) { val text: TextView = view.findViewById(android.R.id.text1) }
+        class ViewHolder(view: View) : RecyclerView.ViewHolder(view) { 
+            val text: TextView = view.findViewById(R.id.tv_folder_name)
+            val icon: ImageView = view.findViewById(R.id.iv_folder_icon)
+        }
     }
 
     private class DiffCallback : DiffUtil.ItemCallback<DiaryEntry>() {
@@ -567,7 +567,28 @@ class MainActivity : AppCompatActivity() {
     }
 
     private suspend fun addWelcomeGuide() {
-        database.diaryDao().insertEntry(DiaryEntry(title = "📖 Welcome", content = "Start writing your private thoughts here!", isFolder = false))
+        val welcomeContent = """
+            # Private Diary Formatting Guide
+
+            Welcome to your private diary! This app supports basic text formatting using a simple syntax.
+
+            ## Text Styles
+            - **Bold**: Wrap your text with double asterisks. Example: `**this is bold**`
+            - *Italic*: Wrap your text with single asterisks or underscores. Example: `*this is italic*` or `_this is also italic_`
+            - ~~Strikethrough~~: Wrap your text with double tildes. Example: `~~strikethrough~~`
+
+            ## Lists
+            - Use `-` or `*` for bullet points.
+            - Use `1.` for numbered lists.
+
+            ## Tips
+            - **Appearance**: Customize your experience with three themes: **Default** (Grey), **White**, and **Black**. Access these in Settings > Appearance.
+            - **Sorting**: Keep your notes organized using the **Sort** menu. Choose one option at a time (A-Z, Z-A, or Last Modified) to reorder your entries.
+            - **Sync**: To import your notes from Google Drive, click the **Cloud Icon** in the top right corner.
+            - **Folders**: Use **Folders** to categorize your thoughts and **Files** for your daily entries.
+            - **Security**: Enable Biometric Lock in settings to keep your diary private.
+        """.trimIndent()
+        database.diaryDao().insertEntry(DiaryEntry(title = "📖 Welcome", content = welcomeContent, isFolder = false))
     }
 
     private fun showAddMenu(view: View) {
@@ -608,14 +629,9 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPrepareOptionsMenu(menu: Menu): Boolean {
         val prefs = getSharedPreferences("settings", MODE_PRIVATE)
-        
-        menu.findItem(R.id.action_auto_sync)?.isChecked = prefs.getBoolean("auto_sync", false)
-        menu.findItem(R.id.action_biometric_lock)?.isChecked = prefs.getBoolean("biometric_lock", false)
-
         menu.findItem(R.id.sort_az)?.isChecked = currentSort == SortType.AZ
         menu.findItem(R.id.sort_za)?.isChecked = currentSort == SortType.ZA
         menu.findItem(R.id.sort_modified)?.isChecked = currentSort == SortType.MODIFIED
-        
         return super.onPrepareOptionsMenu(menu)
     }
 
@@ -624,33 +640,90 @@ class MainActivity : AppCompatActivity() {
             R.id.sort_az -> { updateSort(SortType.AZ); true }
             R.id.sort_za -> { updateSort(SortType.ZA); true }
             R.id.sort_modified -> { updateSort(SortType.MODIFIED); true }
-            R.id.action_appearance -> { showAppearanceDialog(); true }
-            R.id.action_auto_sync -> { 
-                val prefs = getSharedPreferences("settings", MODE_PRIVATE)
-                val newState = !item.isChecked
-                item.isChecked = newState
-                prefs.edit { putBoolean("auto_sync", newState) }
-                if (newState && GoogleSignIn.getLastSignedInAccount(this) == null) requestGoogleSignIn()
-                Toast.makeText(this, if (newState) "Auto-sync enabled" else "Auto-sync disabled", Toast.LENGTH_SHORT).show()
-                true 
-            }
-            R.id.action_sync -> { showSyncOptionsDialog(); true }
-            R.id.action_biometric_lock -> {
-                val prefs = getSharedPreferences("settings", MODE_PRIVATE)
-                if (checkBiometricAvailability()) {
-                    val newState = !item.isChecked
-                    item.isChecked = newState
-                    prefs.edit { putBoolean("biometric_lock", newState) }
-                    Toast.makeText(this, if (newState) "Biometric lock enabled" else "Biometric lock disabled", Toast.LENGTH_SHORT).show()
-                }
-                true
-            }
-            R.id.action_terms -> { startActivity(Intent(this, TermsActivity::class.java)); true }
-            R.id.action_privacy -> { startActivity(Intent(this, PrivacyPolicyActivity::class.java)); true }
+            R.id.action_sync_cloud -> { showSyncOptionsDialog(); true }
+            R.id.action_settings -> { showSettingsDialog(); true }
             R.id.action_help -> { startActivity(Intent(this, FaqActivity::class.java)); true }
-            R.id.action_about -> { startActivity(Intent(this, AboutActivity::class.java)); true }
             else -> super.onOptionsItemSelected(item)
         }
+    }
+
+    private fun showSettingsDialog() {
+        val dialogView = layoutInflater.inflate(R.layout.dialog_settings, null)
+        val prefs = getSharedPreferences("settings", MODE_PRIVATE)
+        
+        val swBiometric: SwitchCompat = dialogView.findViewById(R.id.sw_biometric)
+        val swAutoSync: SwitchCompat = dialogView.findViewById(R.id.sw_auto_sync)
+        val swSpellChecker: SwitchCompat = dialogView.findViewById(R.id.sw_spell_checker)
+        
+        swBiometric.isChecked = prefs.getBoolean("biometric_lock", false)
+        swAutoSync.isChecked = prefs.getBoolean("auto_sync", false)
+        swSpellChecker.isChecked = prefs.getBoolean("spell_checker", true)
+        
+        val dialog = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen).setView(dialogView).create()
+
+        val appearanceType = prefs.getInt("appearance_type", 0)
+        val (bgColor, textColor, accentColor) = when (appearanceType) {
+            1 -> Triple(ContextCompat.getColor(this, R.color.background_light), Color.BLACK, ContextCompat.getColor(this, R.color.accent_blue))
+            2 -> Triple(Color.BLACK, Color.WHITE, ContextCompat.getColor(this, R.color.accent_blue))
+            else -> Triple(ContextCompat.getColor(this, R.color.dark_grayish), Color.WHITE, ContextCompat.getColor(this, R.color.accent_blue))
+        }
+
+        dialogView.setBackgroundColor(bgColor)
+        
+        fun colorAllTextViews(view: View) {
+            if (view is TextView && view !is Button) {
+                if (view.id != R.id.settings_general && view.id != R.id.action_sync && view.id != R.id.settings_legal_info) {
+                    view.setTextColor(textColor)
+                }
+            }
+            if (view is ViewGroup) {
+                for (i in 0 until view.childCount) colorAllTextViews(view.getChildAt(i))
+            }
+        }
+        colorAllTextViews(dialogView)
+        
+        listOf(R.id.settings_general, R.id.action_sync, R.id.settings_legal_info).forEach { id ->
+            dialogView.findViewById<TextView>(id)?.setTextColor(accentColor)
+        }
+        
+        dialogView.findViewById<TextView>(R.id.tv_settings_title)?.setTextColor(textColor)
+        
+        dialogView.findViewById<View>(R.id.setting_appearance).setOnClickListener {
+            dialog.dismiss()
+            showAppearanceDialog { showSettingsDialog() }
+        }
+        
+        dialogView.findViewById<View>(R.id.setting_biometric).setOnClickListener {
+            if (checkBiometricAvailability()) {
+                val newState = !swBiometric.isChecked
+                swBiometric.isChecked = newState
+                prefs.edit { putBoolean("biometric_lock", newState) }
+                Toast.makeText(this, if (newState) "Biometric lock enabled" else "Biometric lock disabled", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        dialogView.findViewById<View>(R.id.setting_spell_checker).setOnClickListener {
+            val newState = !swSpellChecker.isChecked
+            swSpellChecker.isChecked = newState
+            prefs.edit { putBoolean("spell_checker", newState) }
+            Toast.makeText(this, if (newState) "Spell checker enabled" else "Spell checker disabled", Toast.LENGTH_SHORT).show()
+        }
+        
+        dialogView.findViewById<View>(R.id.setting_auto_sync).setOnClickListener {
+            val newState = !swAutoSync.isChecked
+            swAutoSync.isChecked = newState
+            prefs.edit { putBoolean("auto_sync", newState) }
+            if (newState && GoogleSignIn.getLastSignedInAccount(this) == null) requestGoogleSignIn()
+            Toast.makeText(this, if (newState) "Auto-sync enabled" else "Auto-sync disabled", Toast.LENGTH_SHORT).show()
+        }
+        
+        dialogView.findViewById<View>(R.id.setting_sync_now).setOnClickListener { showSyncOptionsDialog() }
+        dialogView.findViewById<View>(R.id.setting_terms).setOnClickListener { startActivity(Intent(this, TermsActivity::class.java)) }
+        dialogView.findViewById<View>(R.id.setting_privacy).setOnClickListener { startActivity(Intent(this, PrivacyPolicyActivity::class.java)) }
+        dialogView.findViewById<View>(R.id.setting_about).setOnClickListener { startActivity(Intent(this, AboutActivity::class.java)) }
+        dialogView.findViewById<View>(R.id.btn_back_settings).setOnClickListener { dialog.dismiss() }
+
+        dialog.show()
     }
 
     private fun showSyncOptionsDialog() {
@@ -728,11 +801,28 @@ class MainActivity : AppCompatActivity() {
         observeEntries()
     }
 
-    private fun showAppearanceDialog() {
+    private fun showAppearanceDialog(onBack: () -> Unit) {
         val dialogView = layoutInflater.inflate(R.layout.dialog_appearance, null)
         val container = dialogView.findViewById<LinearLayout>(R.id.ll_options_container)
         val prefs = getSharedPreferences("settings", MODE_PRIVATE)
         val currentType = prefs.getInt("appearance_type", 0)
+
+        val (bgColor, textColor, _) = when (currentType) {
+            1 -> Triple(ContextCompat.getColor(this, R.color.background_light), Color.BLACK, ContextCompat.getColor(this, R.color.accent_blue))
+            2 -> Triple(Color.BLACK, Color.WHITE, ContextCompat.getColor(this, R.color.accent_blue))
+            else -> Triple(ContextCompat.getColor(this, R.color.dark_grayish), Color.WHITE, ContextCompat.getColor(this, R.color.accent_blue))
+        }
+
+        dialogView.setBackgroundColor(bgColor)
+        dialogView.findViewById<TextView>(R.id.tv_appearance_title)?.setTextColor(textColor)
+        dialogView.findViewById<ImageButton>(R.id.btn_back_appearance)?.setColorFilter(textColor)
+
+        val dialog = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen).setView(dialogView).create()
+
+        dialogView.findViewById<View>(R.id.btn_back_appearance).setOnClickListener {
+            dialog.dismiss()
+            onBack()
+        }
 
         val options = listOf(
             Triple(getString(R.string.appearance_default), R.color.dark_grayish, 0),
@@ -740,20 +830,19 @@ class MainActivity : AppCompatActivity() {
             Triple(getString(R.string.appearance_black), R.color.black, 2)
         )
 
-        val dialog = AlertDialog.Builder(this).setView(dialogView).create()
-
         options.forEach { (name, colorRes, type) ->
             val itemView = layoutInflater.inflate(R.layout.item_appearance, container, false)
-            itemView.findViewById<TextView>(R.id.tv_name).text = name
+            val tvName = itemView.findViewById<TextView>(R.id.tv_name)
+            tvName.text = name
+            tvName.setTextColor(textColor)
             itemView.findViewById<View>(R.id.v_color_preview).setBackgroundColor(ContextCompat.getColor(this, colorRes))
-            
             val ivCheck = itemView.findViewById<ImageView>(R.id.iv_check)
             ivCheck.visibility = if (currentType == type) View.VISIBLE else View.GONE
-            
             itemView.setOnClickListener {
                 prefs.edit { putInt("appearance_type", type) }
                 applyAppearance()
                 dialog.dismiss()
+                showAppearanceDialog(onBack) // Re-show to update internal theme
             }
             container.addView(itemView)
         }
@@ -763,37 +852,21 @@ class MainActivity : AppCompatActivity() {
     private fun applyAppearance() {
         val prefs = getSharedPreferences("settings", MODE_PRIVATE)
         val type = prefs.getInt("appearance_type", 0)
-        
         val (bgColor, toolbarColor, textColor, textSecondary) = when (type) {
-            1 -> arrayOf(
-                ContextCompat.getColor(this, R.color.background_light),
-                ContextCompat.getColor(this, R.color.toolbar_white),
-                Color.BLACK,
-                Color.GRAY
-            )
-            2 -> arrayOf(
-                ContextCompat.getColor(this, R.color.black),
-                ContextCompat.getColor(this, R.color.toolbar_black),
-                Color.WHITE,
-                Color.LTGRAY
-            )
-            else -> arrayOf(
-                ContextCompat.getColor(this, R.color.dark_grayish),
-                ContextCompat.getColor(this, R.color.toolbar_default),
-                Color.WHITE,
-                ContextCompat.getColor(this, R.color.light_gray)
-            )
+            1 -> arrayOf(ContextCompat.getColor(this, R.color.background_light), ContextCompat.getColor(this, R.color.toolbar_white), Color.BLACK, Color.GRAY)
+            2 -> arrayOf(ContextCompat.getColor(this, R.color.black), ContextCompat.getColor(this, R.color.toolbar_black), Color.WHITE, Color.LTGRAY)
+            else -> arrayOf(ContextCompat.getColor(this, R.color.dark_grayish), ContextCompat.getColor(this, R.color.toolbar_default), Color.WHITE, ContextCompat.getColor(this, R.color.light_gray))
         }
-
         mainLayout.setBackgroundColor(bgColor)
         toolbar.setBackgroundColor(toolbarColor)
         tvMainTitle.setTextColor(textColor)
-        
         toolbar.overflowIcon?.setTint(textColor)
-        
         findViewById<TextView>(R.id.tv_empty_title).setTextColor(textSecondary)
         findViewById<TextView>(R.id.tv_empty_subtitle).setTextColor(textSecondary)
-        
         if (folderStack.isNotEmpty()) toolbar.navigationIcon?.setTint(textColor)
+        if (::adapter.isInitialized) adapter.updateTextColor(textColor, textSecondary)
+        val windowInsetsController = WindowInsetsControllerCompat(window, window.decorView)
+        windowInsetsController.isAppearanceLightStatusBars = (type == 1)
+        windowInsetsController.isAppearanceLightNavigationBars = (type == 1)
     }
 }

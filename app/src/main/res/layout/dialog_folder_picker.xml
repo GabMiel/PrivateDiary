@@ -3,8 +3,8 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:padding="16dp"
-    android:background="#1A1A1B">
+    android:padding="24dp"
+    android:background="#424242">
 
     <TextView
         android:id="@+id/tv_picker_title"
@@ -12,24 +12,23 @@
         android:layout_height="wrap_content"
         android:text="Move to..."
         android:textColor="@android:color/white"
-        android:textSize="18sp"
+        android:textSize="20sp"
         android:textStyle="bold"
-        android:layout_marginBottom="8dp" />
+        android:layout_marginBottom="16dp" />
 
     <TextView
         android:id="@+id/tv_current_path"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Location: ( / )"
+        android:text="/"
         android:textColor="#B0B0B0"
-        android:textSize="14sp"
-        android:layout_marginBottom="16dp" />
+        android:textSize="16sp"
+        android:layout_marginBottom="8dp" />
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rv_folders"
         android:layout_width="match_parent"
-        android:layout_height="300dp"
-        android:background="#2C2C2E"
+        android:layout_height="400dp"
         android:layout_marginBottom="16dp" />
 
     <LinearLayout
@@ -44,14 +43,16 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="CANCEL"
-            android:textColor="@android:color/white" />
+            android:textColor="@android:color/white"
+            android:textStyle="bold" />
 
         <Button
             android:id="@+id/btn_move"
             style="?attr/borderlessButtonStyle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="MOVE HERE"
-            android:textColor="#90CAF9" />
+            android:text="MOVE"
+            android:textColor="#90CAF9"
+            android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>

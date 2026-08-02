@@ -12,6 +12,8 @@ Welcome to your private diary! This app supports basic text formatting using a s
 - Use `1.` for numbered lists.
 
 ## Tips
-- To import your notes from Google Drive, click the **Cloud Icon** in the top right corner.
-- To change the app's look, click the **Settings Icon** (gear) in the top right corner.
-- Use **Folders** to categorize your thoughts and **Files** for your daily entries.
+- **Appearance**: Customize your experience with three themes: **Default** (Grey), **White**, and **Black**. Access these in Settings > Appearance.
+- **Sorting**: Keep your notes organized using the **Sort** menu. Choose one option at a time (A-Z, Z-A, or Last Modified) to reorder your entries.
+- **Sync**: To import your notes from Google Drive, click the **Cloud Icon** in the top right corner.
+- **Folders**: Use **Folders** to categorize your thoughts and **Files** for your daily entries.
+- **Security**: Enable Biometric Lock in settings to keep your diary private.

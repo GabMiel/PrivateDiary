@@ -5,28 +5,29 @@
         android:id="@+id/action_undo"
         android:icon="@android:drawable/ic_menu_revert"
         android:title="Undo"
-        app:showAsAction="always" />
+        app:showAsAction="ifRoom" />
     <item
-        android:id="@+id/action_overflow"
-        android:icon="@drawable/ic_more_vert_circles"
-        android:title="Options"
-        app:showAsAction="always">
-        <menu>
-            <item
-                android:id="@+id/action_redo"
-                android:title="Redo" />
-            <item
-                android:id="@+id/action_styles"
-                android:title="Styles" />
-            <item
-                android:id="@+id/action_word_count"
-                android:title="Word Count" />
-            <item
-                android:id="@+id/action_add_photo"
-                android:title="Add Photo" />
-            <item
-                android:id="@+id/action_share_entry"
-                android:title="Share" />
-        </menu>
-    </item>
+        android:id="@+id/action_redo"
+        android:title="Redo"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_styles"
+        android:title="Text Styles"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_add_photo"
+        android:title="Add Photo"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_templates"
+        android:title="Text Templates"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_word_count"
+        android:title="Statistics"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_share_entry"
+        android:title="Share Entry"
+        app:showAsAction="never" />
 </menu>

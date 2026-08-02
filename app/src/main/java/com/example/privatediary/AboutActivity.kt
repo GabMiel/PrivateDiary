@@ -59,6 +59,8 @@ class AboutActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.tv_intro_content).setTextColor(colorInt)
         findViewById<TextView>(R.id.tv_features_label).setTextColor(purpleInt)
         findViewById<TextView>(R.id.tv_features_content).setTextColor(colorInt)
+        findViewById<TextView>(R.id.tv_limitations_label).setTextColor(purpleInt)
+        findViewById<TextView>(R.id.tv_limitations_content).setTextColor(colorInt)
         findViewById<TextView>(R.id.tv_contact_label).setTextColor(purpleInt)
         findViewById<TextView>(R.id.tv_contact_content).setTextColor(colorInt)
         findViewById<TextView>(R.id.tv_email).setTextColor(purpleInt)

@@ -20,13 +20,14 @@
             android:layout_height="?attr/actionBarSize"
             app:navigationIcon="?attr/homeAsUpIndicator"
             app:menu="@menu/edit_menu"
+            app:contentInsetStart="0dp"
+            app:contentInsetStartWithNavigation="0dp"
             app:layout_scrollFlags="scroll|enterAlways">
 
             <EditText
                 android:id="@+id/et_title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="32dp"
                 android:background="@android:color/transparent"
                 android:hint="@string/title_hint"
                 android:textColor="@android:color/white"
@@ -88,8 +89,8 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:fillViewport="true"
-        android:clickable="true"
-        android:focusable="true"
+        android:isScrollContainer="true"
+        android:clipToPadding="false"
         app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
         <LinearLayout
@@ -97,6 +98,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
+            android:paddingBottom="100dp"
             android:clickable="true"
             android:focusable="true">
 
@@ -105,8 +107,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_margin="16dp"
-                android:minHeight="500dp"
-                android:paddingBottom="200dp"
+                android:minHeight="200dp"
                 android:background="@android:color/transparent"
                 android:gravity="top"
                 android:hint="@string/content_hint"
@@ -114,7 +115,7 @@
                 android:textColorHint="@color/light_gray"
                 android:maxLength="100000"
                 android:importantForAutofill="no"
-                android:inputType="textMultiLine|textCapSentences" />
+                android:inputType="textMultiLine|textCapSentences|textAutoCorrect" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 

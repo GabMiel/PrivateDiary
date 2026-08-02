@@ -86,6 +86,27 @@
                 android:lineSpacingExtra="4dp"
                 android:layout_marginBottom="24dp" />
 
+            <!-- Limitations Section -->
+            <TextView
+                android:id="@+id/tv_limitations_label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/about_limitations_label"
+                android:textColor="@color/coding_purple"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:layout_marginBottom="8dp" />
+
+            <TextView
+                android:id="@+id/tv_limitations_content"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/about_limitations_content"
+                android:textColor="@android:color/white"
+                android:textSize="16sp"
+                android:lineSpacingExtra="4dp"
+                android:layout_marginBottom="24dp" />
+
             <!-- Contact Section -->
             <TextView
                 android:id="@+id/tv_contact_label"

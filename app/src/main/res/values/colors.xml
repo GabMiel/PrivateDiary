@@ -2,10 +2,10 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
-    <color name="dark_grayish">#333333</color> <!-- Default App Background -->
+    <color name="dark_grayish">#333333</color> <!-- Default App Background (Grey) -->
     <color name="background_deep">#1A1A1B</color>
     <color name="background_blue">#1E2A38</color>
-    <color name="background_light">#F5F5F5</color>
+    <color name="background_light">#FFFFFF</color> <!-- Pure White for White theme -->
     <color name="light_gray">#AAAAAA</color>
     <color name="fab_bg_gray">#555555</color>
     <color name="fab_icon_gray">#D1D1D1</color>
@@ -14,9 +14,10 @@
     <color name="coding_purple">#BB86FC</color>
     <color name="coding_purple_dark">#3700B3</color>
     <color name="accent_blue">#90CAF9</color>
+    <color name="teal_picker">#00BFA5</color>
 
     <!-- Theme specific colors -->
     <color name="toolbar_default">#212121</color>
-    <color name="toolbar_white">#F5F5F5</color>
+    <color name="toolbar_white">#FFFFFF</color>
     <color name="toolbar_black">#000000</color>
 </resources>

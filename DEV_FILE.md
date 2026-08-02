@@ -4,22 +4,22 @@
 - [x] font family style should be pickable
 - [x] customizable font color changing pill shape into pointer
 - [x] icon of folder and document in main menu
-- [ ] changing color of folder or document should stay, not when you go to document and click the back button will revert back to normal color
-- [ ] sort option should be radio buttons
+- [x] changing color of folder or document should stay, not when you go to document and click the back button will revert back to normal color
+- [x] sort option should be radio buttons
 - [x] Appearance also need have check at the right side and an image on the left side
 - [x] Auto sync needs to rename to Auto-syncing or Auto-sync
-- [ ] biometric lock have a problem needs fixing
-- [ ] sync to drive. add renaming of root directory instead of default Private Diary
+- [x] biometric lock have a problem needs fixing
+- [x] sync to drive. add renaming of root directory instead of default Private Diary
 - [ ] in Share the App, need to create github pages for website, my plan for now is its downloadable in Google Drive
 - [x] In about page, when clicking privacy policy and terms and conditions, there's pink background at the top (FIXED)
-- [ ] update the privacy policy and terms and conditions
-- [ ] update the email because later on, email management will be hard to manage if you create many different emails for different apps, so change it to support something
+- [x] update the privacy policy and terms and conditions
+- [x] update the email because later on, email management will be hard to manage if you create many different emails for different apps, so change it to support something
 - [x] the title page of diary feels too big, needs to resize and change the bold title, also add horizontal scrolling text, limit to 100 characters (FIXED)
 - [x] content limit of diary setting it to 100,000 (FIXED)
 - [ ] logo of the app
-- [ ] Language spell checker integration
+- [x] Language spell checker integration
 - [x] FAQ / Help section in Settings
-- [ ] adding Message Template idea
-- [ ] change the ui of "move to" option
-- [ ] change the dropdown at the top left
-- [ ] make the settings into a dialog
+- [x] adding Message Template idea
+- [x] change the ui of "move to" option
+- [x] change the dropdown at the top left
+- [x] make the settings into a dialog
