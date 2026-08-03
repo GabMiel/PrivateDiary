@@ -29,7 +29,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="How do I sync my notes?"
+                android:text="@string/faq_sync_q"
                 android:textColor="@android:color/white"
                 android:textSize="18sp"
                 android:textStyle="bold"
@@ -37,7 +37,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Go to Settings > Sync to Drive to link your Google account and start syncing."
+                android:text="@string/faq_sync_a"
                 android:textColor="@android:color/white"
                 android:textSize="16sp"
                 android:layout_marginBottom="24dp" />
@@ -45,7 +45,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Is my data secure?"
+                android:text="@string/faq_secure_q"
                 android:textColor="@android:color/white"
                 android:textSize="18sp"
                 android:textStyle="bold"
@@ -53,7 +53,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Yes, all entries are stored locally on your device. Syncing to Google Drive is optional and uses your own private storage."
+                android:text="@string/faq_secure_a"
                 android:textColor="@android:color/white"
                 android:textSize="16sp"
                 android:layout_marginBottom="24dp" />
@@ -61,7 +61,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="What is Biometric Lock?"
+                android:text="@string/faq_biometric_q"
                 android:textColor="@android:color/white"
                 android:textSize="18sp"
                 android:textStyle="bold"
@@ -69,7 +69,23 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Biometric Lock allows you to protect your diary using your fingerprint or face recognition."
+                android:text="@string/faq_biometric_a"
+                android:textColor="@android:color/white"
+                android:textSize="16sp"
+                android:layout_marginBottom="24dp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/faq_audio_q"
+                android:textColor="@android:color/white"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:layout_marginBottom="8dp" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/faq_audio_a"
                 android:textColor="@android:color/white"
                 android:textSize="16sp"
                 android:layout_marginBottom="24dp" />

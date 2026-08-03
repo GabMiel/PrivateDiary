@@ -16,11 +16,15 @@
         app:showAsAction="never" />
     <item
         android:id="@+id/action_add_photo"
-        android:title="Add Photo"
+        android:title="@string/action_add_photo"
         app:showAsAction="never" />
     <item
-        android:id="@+id/action_templates"
-        android:title="Text Templates"
+        android:id="@+id/action_add_audio"
+        android:title="@string/action_add_audio"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_prompts"
+        android:title="@string/action_prompts"
         app:showAsAction="never" />
     <item
         android:id="@+id/action_word_count"

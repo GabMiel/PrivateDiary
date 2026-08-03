@@ -25,9 +25,11 @@
             android:background="@color/toolbar_default"
             android:minHeight="?attr/actionBarSize"
             app:menu="@menu/main_menu"
+            app:contentInsetStartWithNavigation="0dp"
             tools:background="@color/toolbar_default">
 
             <LinearLayout
+                android:id="@+id/layout_title"
                 android:layout_width="wrap_content"
                 android:layout_height="match_parent"
                 android:orientation="horizontal"
@@ -36,7 +38,18 @@
                 android:clickable="true"
                 android:focusable="true"
                 android:paddingStart="8dp"
-                android:paddingEnd="8dp">
+                android:paddingEnd="16dp">
+
+                <ImageView
+                    android:id="@+id/iv_dropdown_arrow"
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:layout_marginEnd="6dp"
+                    android:src="@android:drawable/arrow_down_float"
+                    app:tint="@android:color/white"
+                    android:visibility="gone"
+                    tools:visibility="visible"
+                    android:contentDescription="@null" />
 
                 <TextView
                     android:id="@+id/tv_main_title"
@@ -52,17 +65,6 @@
                     android:textSize="18sp"
                     android:textStyle="bold"
                     tools:text="Private Diary" />
-
-                <ImageView
-                    android:id="@+id/iv_dropdown_arrow"
-                    android:layout_width="16dp"
-                    android:layout_height="16dp"
-                    android:layout_marginStart="4dp"
-                    android:src="@android:drawable/arrow_down_float"
-                    app:tint="@android:color/white"
-                    android:visibility="gone"
-                    tools:visibility="visible"
-                    android:contentDescription="@null" />
             </LinearLayout>
 
         </com.google.android.material.appbar.MaterialToolbar>

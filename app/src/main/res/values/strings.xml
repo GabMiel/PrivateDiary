@@ -92,9 +92,9 @@
     <string name="biometric_error_none_enrolled">No biometrics enrolled on this device.</string>
 
     <string name="about_features_label">Core Features</string>
-    <string name="about_features_content">• Secure local storage\n• Google Drive sync\n• Biometric protection\n• Custom fonts and colors\n• Simple folder management</string>
-    <string name="about_limitations_label">Current Limitations</string>
-    <string name="about_limitations_content">• Block-based image layout\n• Large files may sync slower\n• Supports text and images only\n• No real-time collaboration</string>
+    <string name="about_features_content">• Secure local storage\n• Google Drive sync\n• Biometric protection\n• Custom fonts and colors\n• Media Blocks (Photos &amp; Audio)\n• Simple folder management</string>
+    <string name="about_enhancements_label">Future Enhancements</string>
+    <string name="about_enhancements_content">• Mood tracking &amp; insights\n• Audio transcription &amp; summaries\n• PDF &amp; Markdown export\n• Smart tagging and search\n• Custom entry themes\n• Streaks &amp; Safety Nets\n• Daily writing reminders</string>
     <string name="about_version_label">Version %1$s</string>
     <string name="about_contact_label">Support &amp; Feedback</string>
     <string name="about_contact_content">If you have any feedback or concerns, please contact us at:</string>
@@ -112,20 +112,89 @@
     <string name="settings_legal_info">Legal &amp; Information</string>
     <string name="spell_checker">Spell Checker &amp; Auto-correct</string>
 
-    <string name="action_templates">Templates</string>
-    <string name="select_template">Select a Template</string>
-    <string name="template_1">Standard Entry</string>
-    <string name="template_2">Morning Reflection</string>
-    <string name="template_3">Nightly Log</string>
-    <string name="template_4">Quick Note</string>
-    <string name="template_5">Dream Journal</string>
+    <string name="action_prompts">Writing Prompts</string>
+    <string name="select_prompts">Select Prompts</string>
+    <string name="btn_add">ADD</string>
 
+    <string name="prompt_tag_daily">Daily</string>
+    <string name="prompt_tag_gratitude">Gratitude</string>
+    <string name="prompt_tag_growth">Growth</string>
+    <string name="prompt_tag_creative">Creative</string>
+    <string name="prompt_tag_dev">Dev</string>
+    <string name="add_tag">Add Tag</string>
+    <string name="new_tag_hint">Tag Name</string>
+
+    <!-- Daily Prompts -->
+    <string name="prompt_d1">What was the highlight of your day?</string>
+    <string name="prompt_d2">What is one thing you want to accomplish tomorrow?</string>
+    <string name="prompt_d3">How did you feel when you woke up this morning?</string>
+    <string name="prompt_d4">Did you have any interesting conversations today?</string>
+    <string name="prompt_d5">What was the best thing you ate today?</string>
+    <string name="prompt_d6">What made you laugh today?</string>
+    <string name="prompt_d7">Describe today in only three words.</string>
+    <string name="prompt_d8">What did you do for self-care today?</string>
+    <string name="prompt_d9">What is a song that defined your mood today?</string>
+    <string name="prompt_d10">What is something you\'re looking forward to this week?</string>
+
+    <!-- Gratitude Prompts -->
+    <string name="prompt_g1">What are three things you are grateful for today?</string>
+    <string name="prompt_g2">Who is someone that has made a positive impact on your life?</string>
+    <string name="prompt_g3">What is a physical ability you possess that you are thankful for?</string>
+    <string name="prompt_g4">What is a piece of technology you are grateful to have?</string>
+    <string name="prompt_g5">What is a challenge you faced that you are now grateful for?</string>
+    <string name="prompt_g6">What is a beautiful thing you saw today?</string>
+    <string name="prompt_g7">What is a comfort in your home that you appreciate?</string>
+    <string name="prompt_g8">What is a personality trait of yours that you are thankful for?</string>
+    <string name="prompt_g9">What is a memory that always makes you smile?</string>
+    <string name="prompt_g10">What is something simple that brings you joy?</string>
+
+    <!-- Growth Prompts -->
+    <string name="prompt_gr1">What is a mistake you made recently and what did it teach you?</string>
+    <string name="prompt_gr2">What is a goal you are currently working towards?</string>
+    <string name="prompt_gr3">How have you changed in the last year?</string>
+    <string name="prompt_gr4">What is a fear you want to overcome?</string>
+    <string name="prompt_gr5">What is a new skill you want to learn?</string>
+    <string name="prompt_gr6">What does success mean to you?</string>
+    <string name="prompt_gr7">What is a habit you want to change?</string>
+    <string name="prompt_gr8">When was the last time you stepped out of your comfort zone?</string>
+    <string name="prompt_gr9">What is a piece of advice you would give to your younger self?</string>
+    <string name="prompt_gr10">What are you most proud of achieving so far?</string>
+
+    <!-- Creative Prompts -->
+    <string name="prompt_c1">If you could have any superpower, what would it be and why?</string>
+    <string name="prompt_c2">Describe a world where humans can fly.</string>
+    <string name="prompt_c3">Write a short story starting with \"The door was finally open.\"</string>
+    <string name="prompt_c4">If animals could talk, which one would be the most annoying?</string>
+    <string name="prompt_c5">Describe your dream vacation destination in detail.</string>
+    <string name="prompt_c6">If you could time travel, where and when would you go?</string>
+    <string name="prompt_c7">What would your life look like if you were a famous artist?</string>
+    <string name="prompt_c8">Create a new holiday. What would people celebrate?</string>
+    <string name="prompt_c9">If you could transform into any object for a day, what would it be?</string>
+    <string name="prompt_c10">Write a dialogue between the Moon and the Sun.</string>
+
+    <!-- Dev Prompts -->
+    <string name="prompt_dev1">What was the most challenging bug you fixed today?</string>
+    <string name="prompt_dev2">What new technology or framework are you excited about?</string>
+    <string name="prompt_dev3">Describe your ideal development environment setup.</string>
+    <string name="prompt_dev4">What is a coding best practice you always try to follow?</string>
+    <string name="prompt_dev5">How do you handle developer burnout?</string>
+    <string name="prompt_dev6">What was your first programming language and how did you learn it?</string>
+    <string name="prompt_dev7">What is a project you dream of building one day?</string>
+    <string name="prompt_dev8">How do you stay updated with the latest tech trends?</string>
+    <string name="prompt_dev9">What is the most important lesson you\'ve learned as a developer?</string>
+    <string name="prompt_dev10">Describe your favorite open-source contribution or tool.</string>
+
+    <string name="action_add_photo">Add Photo</string>
+    <string name="action_add_audio">Add Audio</string>
     <string name="photo_added">Photo added</string>
     <string name="photo_options">Photo Options</string>
     <string name="photo_small">Small (35%)</string>
     <string name="photo_medium">Medium (65%)</string>
     <string name="photo_large">Large (100%)</string>
     <string name="photo_delete">Delete Photo</string>
+    <string name="audio_added">Audio added</string>
+    <string name="audio_options">Audio Options</string>
+    <string name="audio_delete">Delete Audio</string>
     <string name="action_style">Style</string>
     <string name="nothing_to_undo">Nothing to undo</string>
     <string name="nothing_to_redo">Nothing to redo</string>
@@ -142,4 +211,27 @@
     <string name="statistics_title">STATISTICS</string>
     <string name="share_via">Share via</string>
     <string name="label_word_count">%1$d words</string>
+
+    <!-- FAQ -->
+    <string name="faq_sync_q">How do I sync my notes?</string>
+    <string name="faq_sync_a">Go to Settings > Sync to Drive to link your Google account and start syncing.</string>
+    <string name="faq_secure_q">Is my data secure?</string>
+    <string name="faq_secure_a">Yes, all entries are stored locally on your device. Syncing to Google Drive is optional and uses your own private storage.</string>
+    <string name="faq_biometric_q">What is Biometric Lock?</string>
+    <string name="faq_biometric_a">Biometric Lock allows you to protect your diary using your fingerprint or face recognition.</string>
+    <string name="faq_audio_q">Can I add audio recordings?</string>
+    <string name="faq_audio_a">Yes! You can add audio blocks from the edit menu. Just like photos, they are treated as distinct blocks in your entry.</string>
+    <string name="faq_streak_q">How do streaks work?</string>
+    <string name="faq_streak_a">Write an entry daily to build your streak. If you miss a day, a Safety Net (Streak Saver) will be used automatically. You can have up to 3 savers.</string>
+
+    <!-- Streaks & Habit -->
+    <string name="daily_reminders">Daily Reminders</string>
+    <string name="journaling_journey">Journaling Journey</string>
+    <string name="current_streak">Current Streak</string>
+    <string name="streak_count">%1$d Days</string>
+    <string name="safety_nets">Safety Nets</string>
+    <string name="safety_nets_count">%1$d Remaining</string>
+    <string name="audio_recordings_label">Audio Recordings: %1$d</string>
+    <string name="streak_saved">Safety Net used! Streak saved.</string>
+    <string name="streak_updated">Streak: %1$d days!</string>
 </resources>

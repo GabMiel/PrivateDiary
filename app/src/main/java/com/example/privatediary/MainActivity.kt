@@ -17,6 +17,7 @@ import android.widget.GridLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.RadioButton
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
@@ -68,6 +69,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var toolbar: MaterialToolbar
     private lateinit var emptyState: View
     private lateinit var tvMainTitle: TextView
+    private lateinit var ivDropdownArrow: ImageView
+    private lateinit var layoutTitle: LinearLayout
     private lateinit var driveManager: DriveManager
     private lateinit var entryManager: EntryManager
     private var searchJob: Job? = null
@@ -108,6 +111,8 @@ class MainActivity : AppCompatActivity() {
         toolbar = findViewById(R.id.toolbar)
         emptyState = findViewById(R.id.empty_state)
         tvMainTitle = findViewById(R.id.tv_main_title)
+        ivDropdownArrow = findViewById(R.id.iv_dropdown_arrow)
+        layoutTitle = findViewById(R.id.layout_title)
         
         setSupportActionBar(toolbar)
         supportActionBar?.setDisplayShowTitleEnabled(false)
@@ -145,8 +150,8 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<FloatingActionButton>(R.id.fab_add).setOnClickListener { showAddMenu(it) }
 
-        tvMainTitle.setOnClickListener { if (folderStack.isNotEmpty()) showBreadcrumbMenu(it) }
-        toolbar.setNavigationOnClickListener { if (folderStack.isNotEmpty()) showBreadcrumbMenu(it) }
+        layoutTitle.setOnClickListener { if (folderStack.isNotEmpty()) showBreadcrumbMenu(it) }
+        toolbar.setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -178,28 +183,20 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showBreadcrumbMenu(view: View) {
+        if (folderStack.isEmpty()) return
         val popup = PopupMenu(this, view)
-        popup.menu.add(Menu.NONE, -1, 0, getString(R.string.root_folder_name))
         
-        // Only show folders other than root if we have them
         folderStack.forEachIndexed { index, pair ->
-            if (pair.first != null) {
-                popup.menu.add(Menu.NONE, index, index, pair.second)
-            }
+            popup.menu.add(Menu.NONE, index, index, pair.second)
         }
         
         popup.setOnMenuItemClickListener { item ->
-            if (item.itemId == -1) {
-                currentFolderId = null
-                folderStack.clear()
-            } else {
-                val targetIndex = item.itemId
-                val targetId = folderStack[targetIndex].first
-                val newStack = folderStack.take(targetIndex).toMutableList()
-                folderStack.clear()
-                folderStack.addAll(newStack)
-                currentFolderId = targetId
-            }
+            val targetIndex = item.itemId
+            val targetId = folderStack[targetIndex].first
+            val newStack = folderStack.take(targetIndex).toMutableList()
+            folderStack.clear()
+            folderStack.addAll(newStack)
+            currentFolderId = targetId
             updateTitle()
             observeEntries()
             true
@@ -216,6 +213,15 @@ class MainActivity : AppCompatActivity() {
         } else {
             mainLayout.visibility = View.VISIBLE
         }
+        updateHabitUI()
+    }
+
+    private fun updateHabitUI() {
+        val prefs = getSharedPreferences("settings", MODE_PRIVATE)
+        val remindersEnabled = prefs.getBoolean("reminders_enabled", false)
+        // Point 3: Readiness for hidden streak icon
+        val streakIcon = findViewById<View>(R.id.iv_streak_status) // Assuming this ID for future use
+        streakIcon?.visibility = if (remindersEnabled) View.VISIBLE else View.GONE
     }
 
     private fun showBiometricPrompt() {
@@ -223,7 +229,7 @@ class MainActivity : AppCompatActivity() {
         val biometricPrompt = BiometricPrompt(this, executor,
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                    super.super.onAuthenticationError(errorCode, errString)
+                    super.onAuthenticationError(errorCode, errString)
                     if (errorCode != BiometricPrompt.ERROR_NEGATIVE_BUTTON && errorCode != BiometricPrompt.ERROR_USER_CANCELED) {
                         Toast.makeText(this@MainActivity, errString, Toast.LENGTH_SHORT).show()
                     }
@@ -531,12 +537,16 @@ class MainActivity : AppCompatActivity() {
         if (currentFolderId == null) {
             tvMainTitle.text = getString(R.string.app_name)
             toolbar.navigationIcon = null
+            ivDropdownArrow.visibility = View.GONE
+            layoutTitle.isClickable = false
         } else {
             lifecycleScope.launch { 
                 val entry = database.diaryDao().getEntryById(currentFolderId!!)
                 tvMainTitle.text = entry?.title ?: getString(R.string.app_name)
                 toolbar.navigationIcon = ContextCompat.getDrawable(this@MainActivity, android.R.drawable.ic_menu_directions)
-                toolbar.setNavigationIconTint(tvMainTitle.currentTextColor)
+                ivDropdownArrow.visibility = View.VISIBLE
+                layoutTitle.isClickable = true
+                applyAppearance() // Re-apply to tint the new arrow
             }
         }
     }
@@ -575,7 +585,7 @@ class MainActivity : AppCompatActivity() {
             ## Text Styles
             - **Bold**: Wrap your text with double asterisks. Example: `**this is bold**`
             - *Italic*: Wrap your text with single asterisks or underscores. Example: `*this is italic*` or `_this is also italic_`
-            - ~~Strikethrough~~: Wrap your text with double tildes. Example: `~~strikethrough~~`
+            - ~~Strikethrough**: Wrap your text with double tildes. Example: `~~strikethrough~~`
 
             ## Lists
             - Use `-` or `*` for bullet points.
@@ -654,10 +664,12 @@ class MainActivity : AppCompatActivity() {
         val swBiometric: SwitchCompat = dialogView.findViewById(R.id.sw_biometric)
         val swAutoSync: SwitchCompat = dialogView.findViewById(R.id.sw_auto_sync)
         val swSpellChecker: SwitchCompat = dialogView.findViewById(R.id.sw_spell_checker)
+        val swReminders: SwitchCompat = dialogView.findViewById(R.id.sw_reminders)
         
         swBiometric.isChecked = prefs.getBoolean("biometric_lock", false)
         swAutoSync.isChecked = prefs.getBoolean("auto_sync", false)
         swSpellChecker.isChecked = prefs.getBoolean("spell_checker", true)
+        swReminders.isChecked = prefs.getBoolean("reminders_enabled", false)
         
         val dialog = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen).setView(dialogView).create()
 
@@ -708,6 +720,14 @@ class MainActivity : AppCompatActivity() {
             prefs.edit { putBoolean("spell_checker", newState) }
             Toast.makeText(this, if (newState) "Spell checker enabled" else "Spell checker disabled", Toast.LENGTH_SHORT).show()
         }
+
+        dialogView.findViewById<View>(R.id.setting_reminders).setOnClickListener {
+            val newState = !swReminders.isChecked
+            swReminders.isChecked = newState
+            prefs.edit { putBoolean("reminders_enabled", newState) }
+            updateHabitUI()
+            Toast.makeText(this, if (newState) "Daily Reminders & Habits enabled" else "Daily Reminders & Habits disabled", Toast.LENGTH_SHORT).show()
+        }
         
         dialogView.findViewById<View>(R.id.setting_auto_sync).setOnClickListener {
             val newState = !swAutoSync.isChecked
@@ -717,12 +737,81 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, if (newState) "Auto-sync enabled" else "Auto-sync disabled", Toast.LENGTH_SHORT).show()
         }
         
-        dialogView.findViewById<View>(R.id.setting_sync_now).setOnClickListener { showSyncOptionsDialog() }
-        dialogView.findViewById<View>(R.id.setting_terms).setOnClickListener { startActivity(Intent(this, TermsActivity::class.java)) }
-        dialogView.findViewById<View>(R.id.setting_privacy).setOnClickListener { startActivity(Intent(this, PrivacyPolicyActivity::class.java)) }
-        dialogView.findViewById<View>(R.id.setting_about).setOnClickListener { startActivity(Intent(this, AboutActivity::class.java)) }
-        dialogView.findViewById<View>(R.id.btn_back_settings).setOnClickListener { dialog.dismiss() }
+        dialogView.findViewById<View>(R.id.setting_sync_now).setOnClickListener {
+            showSyncOptionsDialog()
+        }
+        
+        dialogView.findViewById<View>(R.id.setting_terms).setOnClickListener {
+            startActivity(Intent(this, TermsActivity::class.java))
+        }
+        
+        dialogView.findViewById<View>(R.id.setting_privacy).setOnClickListener {
+            startActivity(Intent(this, PrivacyPolicyActivity::class.java))
+        }
+        
+        dialogView.findViewById<View>(R.id.setting_about).setOnClickListener {
+            startActivity(Intent(this, AboutActivity::class.java))
+        }
+        
+        dialogView.findViewById<View>(R.id.btn_back_settings).setOnClickListener {
+            dialog.dismiss()
+        }
 
+        dialog.show()
+    }
+
+    private fun showAppearanceDialog(onBack: () -> Unit) {
+        val dialogView = layoutInflater.inflate(R.layout.dialog_appearance, null)
+        val container = dialogView.findViewById<LinearLayout>(R.id.ll_options_container)
+        val prefs = getSharedPreferences("settings", MODE_PRIVATE)
+        
+        val dialog = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen)
+            .setView(dialogView)
+            .create()
+
+        fun updateDialogAppearance() {
+            val type = prefs.getInt("appearance_type", 0)
+            val (bgColor, toolbarColor, textColor) = when (type) {
+                1 -> Triple(ContextCompat.getColor(this, R.color.background_light), ContextCompat.getColor(this, R.color.toolbar_white), Color.BLACK)
+                2 -> Triple(Color.BLACK, Color.BLACK, Color.WHITE)
+                else -> Triple(ContextCompat.getColor(this, R.color.dark_grayish), ContextCompat.getColor(this, R.color.toolbar_default), Color.WHITE)
+            }
+            dialogView.setBackgroundColor(bgColor)
+            dialogView.findViewById<TextView>(R.id.tv_appearance_title)?.setTextColor(textColor)
+            dialogView.findViewById<ImageButton>(R.id.btn_back_appearance)?.setColorFilter(textColor)
+            
+            container.removeAllViews()
+            val options = listOf(
+                Triple(getString(R.string.appearance_default), R.color.dark_grayish, 0),
+                Triple(getString(R.string.appearance_white), R.color.background_light, 1),
+                Triple(getString(R.string.appearance_black), R.color.black, 2)
+            )
+
+            options.forEach { (name, colorRes, optType) ->
+                val itemView = layoutInflater.inflate(R.layout.item_appearance, container, false)
+                val tvName = itemView.findViewById<TextView>(R.id.tv_name)
+                tvName.text = name
+                tvName.setTextColor(textColor)
+                itemView.findViewById<View>(R.id.v_color_preview).setBackgroundColor(ContextCompat.getColor(this, colorRes))
+                
+                val ivCheck = itemView.findViewById<ImageView>(R.id.iv_check)
+                ivCheck.visibility = if (type == optType) View.VISIBLE else View.GONE
+                
+                itemView.setOnClickListener {
+                    prefs.edit { putInt("appearance_type", optType) }
+                    applyAppearance()
+                    updateDialogAppearance()
+                }
+                container.addView(itemView)
+            }
+        }
+
+        dialogView.findViewById<View>(R.id.btn_back_appearance).setOnClickListener {
+            dialog.dismiss()
+            onBack()
+        }
+
+        updateDialogAppearance()
         dialog.show()
     }
 
@@ -801,70 +890,47 @@ class MainActivity : AppCompatActivity() {
         observeEntries()
     }
 
-    private fun showAppearanceDialog(onBack: () -> Unit) {
-        val dialogView = layoutInflater.inflate(R.layout.dialog_appearance, null)
-        val container = dialogView.findViewById<LinearLayout>(R.id.ll_options_container)
-        val prefs = getSharedPreferences("settings", MODE_PRIVATE)
-        val currentType = prefs.getInt("appearance_type", 0)
-
-        val (bgColor, textColor, _) = when (currentType) {
-            1 -> Triple(ContextCompat.getColor(this, R.color.background_light), Color.BLACK, ContextCompat.getColor(this, R.color.accent_blue))
-            2 -> Triple(Color.BLACK, Color.WHITE, ContextCompat.getColor(this, R.color.accent_blue))
-            else -> Triple(ContextCompat.getColor(this, R.color.dark_grayish), Color.WHITE, ContextCompat.getColor(this, R.color.accent_blue))
-        }
-
-        dialogView.setBackgroundColor(bgColor)
-        dialogView.findViewById<TextView>(R.id.tv_appearance_title)?.setTextColor(textColor)
-        dialogView.findViewById<ImageButton>(R.id.btn_back_appearance)?.setColorFilter(textColor)
-
-        val dialog = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen).setView(dialogView).create()
-
-        dialogView.findViewById<View>(R.id.btn_back_appearance).setOnClickListener {
-            dialog.dismiss()
-            onBack()
-        }
-
-        val options = listOf(
-            Triple(getString(R.string.appearance_default), R.color.dark_grayish, 0),
-            Triple(getString(R.string.appearance_white), R.color.background_light, 1),
-            Triple(getString(R.string.appearance_black), R.color.black, 2)
-        )
-
-        options.forEach { (name, colorRes, type) ->
-            val itemView = layoutInflater.inflate(R.layout.item_appearance, container, false)
-            val tvName = itemView.findViewById<TextView>(R.id.tv_name)
-            tvName.text = name
-            tvName.setTextColor(textColor)
-            itemView.findViewById<View>(R.id.v_color_preview).setBackgroundColor(ContextCompat.getColor(this, colorRes))
-            val ivCheck = itemView.findViewById<ImageView>(R.id.iv_check)
-            ivCheck.visibility = if (currentType == type) View.VISIBLE else View.GONE
-            itemView.setOnClickListener {
-                prefs.edit { putInt("appearance_type", type) }
-                applyAppearance()
-                dialog.dismiss()
-                showAppearanceDialog(onBack) // Re-show to update internal theme
-            }
-            container.addView(itemView)
-        }
-        dialog.show()
-    }
-
     private fun applyAppearance() {
         val prefs = getSharedPreferences("settings", MODE_PRIVATE)
         val type = prefs.getInt("appearance_type", 0)
+        
         val (bgColor, toolbarColor, textColor, textSecondary) = when (type) {
-            1 -> arrayOf(ContextCompat.getColor(this, R.color.background_light), ContextCompat.getColor(this, R.color.toolbar_white), Color.BLACK, Color.GRAY)
-            2 -> arrayOf(ContextCompat.getColor(this, R.color.black), ContextCompat.getColor(this, R.color.toolbar_black), Color.WHITE, Color.LTGRAY)
-            else -> arrayOf(ContextCompat.getColor(this, R.color.dark_grayish), ContextCompat.getColor(this, R.color.toolbar_default), Color.WHITE, ContextCompat.getColor(this, R.color.light_gray))
+            1 -> arrayOf(
+                ContextCompat.getColor(this, R.color.background_light),
+                ContextCompat.getColor(this, R.color.toolbar_white),
+                Color.BLACK,
+                Color.GRAY
+            )
+            2 -> arrayOf(
+                ContextCompat.getColor(this, R.color.black),
+                ContextCompat.getColor(this, R.color.toolbar_black),
+                Color.WHITE,
+                Color.LTGRAY
+            )
+            else -> arrayOf(
+                ContextCompat.getColor(this, R.color.dark_grayish),
+                ContextCompat.getColor(this, R.color.toolbar_default),
+                Color.WHITE,
+                ContextCompat.getColor(this, R.color.light_gray)
+            )
         }
+
         mainLayout.setBackgroundColor(bgColor)
         toolbar.setBackgroundColor(toolbarColor)
         tvMainTitle.setTextColor(textColor)
+        ivDropdownArrow.setColorFilter(textColor)
+        
         toolbar.overflowIcon?.setTint(textColor)
+        
         findViewById<TextView>(R.id.tv_empty_title).setTextColor(textSecondary)
         findViewById<TextView>(R.id.tv_empty_subtitle).setTextColor(textSecondary)
+        
         if (folderStack.isNotEmpty()) toolbar.navigationIcon?.setTint(textColor)
-        if (::adapter.isInitialized) adapter.updateTextColor(textColor, textSecondary)
+        
+        if (::adapter.isInitialized) {
+            adapter.updateTextColor(textColor, textSecondary)
+        }
+
         val windowInsetsController = WindowInsetsControllerCompat(window, window.decorView)
         windowInsetsController.isAppearanceLightStatusBars = (type == 1)
         windowInsetsController.isAppearanceLightNavigationBars = (type == 1)

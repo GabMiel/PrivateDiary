@@ -8,13 +8,20 @@ import android.view.View
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
+import kotlinx.coroutines.launch
 
 class AboutActivity : AppCompatActivity() {
+
+    private lateinit var database: AppDatabase
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_about)
+
+        database = AppDatabase.getDatabase(this)
 
         val toolbar = findViewById<MaterialToolbar>(R.id.toolbar)
         setSupportActionBar(toolbar)
@@ -37,6 +44,32 @@ class AboutActivity : AppCompatActivity() {
         }
 
         applyAppearance()
+        loadJournalingStats()
+    }
+
+    private fun loadJournalingStats() {
+        val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
+        val remindersEnabled = prefs.getBoolean("reminders_enabled", false)
+        
+        val tvStreakLabel = findViewById<TextView>(R.id.tv_streak_label)
+        val tvStreak = findViewById<TextView>(R.id.tv_streak_display)
+        val tvSavers = findViewById<TextView>(R.id.tv_savers_display)
+        val tvAudioStats = findViewById<TextView>(R.id.tv_audio_stats_display)
+
+        if (!remindersEnabled) {
+            tvStreakLabel.visibility = View.GONE
+            tvStreak.visibility = View.GONE
+            tvSavers.visibility = View.GONE
+            tvAudioStats.visibility = View.GONE
+            return
+        }
+
+        lifecycleScope.launch {
+            val stats = database.diaryDao().getUserStats() ?: UserStats()
+            tvStreak.text = getString(R.string.current_streak) + ": " + getString(R.string.streak_count, stats.currentStreak)
+            tvSavers.text = getString(R.string.safety_nets) + ": " + getString(R.string.safety_nets_count, stats.streakSavers)
+            tvAudioStats.text = getString(R.string.audio_recordings_label, stats.totalAudioEntries)
+        }
     }
 
     private fun applyAppearance() {
@@ -51,7 +84,7 @@ class AboutActivity : AppCompatActivity() {
         findViewById<View>(R.id.main).setBackgroundColor(ContextCompat.getColor(this, bgColor as Int))
         findViewById<MaterialToolbar>(R.id.toolbar).setBackgroundColor(ContextCompat.getColor(this, toolbarColor as Int))
         
-        val colorInt = textColor as Int
+        val colorInt = if (textColor is Int) textColor else Color.WHITE
         val purpleInt = ContextCompat.getColor(this, purpleColor as Int)
         
         findViewById<TextView>(R.id.tv_about_title).setTextColor(colorInt)
@@ -59,16 +92,18 @@ class AboutActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.tv_intro_content).setTextColor(colorInt)
         findViewById<TextView>(R.id.tv_features_label).setTextColor(purpleInt)
         findViewById<TextView>(R.id.tv_features_content).setTextColor(colorInt)
-        findViewById<TextView>(R.id.tv_limitations_label).setTextColor(purpleInt)
-        findViewById<TextView>(R.id.tv_limitations_content).setTextColor(colorInt)
+        findViewById<TextView>(R.id.tv_streak_label).setTextColor(purpleInt)
+        findViewById<TextView>(R.id.tv_enhancements_label).setTextColor(purpleInt)
+        findViewById<TextView>(R.id.tv_enhancements_content).setTextColor(colorInt)
         findViewById<TextView>(R.id.tv_contact_label).setTextColor(purpleInt)
         findViewById<TextView>(R.id.tv_contact_content).setTextColor(colorInt)
         findViewById<TextView>(R.id.tv_email).setTextColor(purpleInt)
         findViewById<TextView>(R.id.tv_developer).setTextColor(colorInt)
         
         // Match status bar
-        window.statusBarColor = ContextCompat.getColor(this, toolbarColor)
+        window.statusBarColor = ContextCompat.getColor(this, toolbarColor as Int)
         if (type == 1) {
+            @Suppress("DEPRECATION")
             window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
         }
     }

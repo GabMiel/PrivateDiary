@@ -40,4 +40,11 @@ interface DiaryDao {
 
     @Query("UPDATE diary_entries SET driveFileId = NULL")
     suspend fun clearAllDriveIds()
+
+    // User Stats
+    @Query("SELECT * FROM user_stats WHERE id = 1")
+    suspend fun getUserStats(): UserStats?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertUserStats(stats: UserStats)
 }

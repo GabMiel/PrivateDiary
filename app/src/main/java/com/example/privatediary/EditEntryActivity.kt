@@ -1,12 +1,18 @@
 package com.example.privatediary
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
@@ -20,15 +26,18 @@ import android.text.style.AlignmentSpan
 import android.text.style.ImageSpan
 import android.util.TypedValue
 import android.view.ActionMode
+import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuItem
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.RadioButton
@@ -40,6 +49,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.view.ContextThemeWrapper
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
@@ -49,10 +59,16 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.NestedScrollView
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.ListAdapter
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.chip.Chip
+import com.google.android.material.chip.ChipGroup
 import com.google.api.client.googleapis.extensions.android.gms.auth.GoogleAccountCredential
 import com.google.api.client.http.ByteArrayContent
 import com.google.api.client.http.FileContent
@@ -68,6 +84,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Collections
 import java.util.Date
 import java.util.Locale
@@ -77,11 +94,16 @@ import java.util.UUID
 class EditEntryActivity : AppCompatActivity() {
 
     private lateinit var database: AppDatabase
+    private lateinit var habitManager: HabitManager
     private var entryId: Int = -1
     private var parentId: Int? = null
     private var lastSavedTimestamp: Long? = null
     private var driveFileId: String? = null
     private var entryColor: Int = Color.WHITE
+    
+    // Dirty check: Only save if content actually changed
+    private var originalTitle: String = ""
+    private var originalContent: String = ""
     
     // Per-entry style overrides
     private var currentEntryFontSize: Float? = null
@@ -98,6 +120,10 @@ class EditEntryActivity : AppCompatActivity() {
     private lateinit var mainLayout: View
     private lateinit var scrollView: NestedScrollView
     
+    // Success Sheet Views
+    private lateinit var successSheet: View
+    private lateinit var tvStreakCount: TextView
+
     private var saveJob: Job? = null
     private var isInitializing = true
 
@@ -108,38 +134,49 @@ class EditEntryActivity : AppCompatActivity() {
     private val photoPickerLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         uri?.let {
             lifecycleScope.launch(Dispatchers.IO) {
-                val localUri = saveImageToInternalStorage(it)
+                val localUri = saveFileToInternalStorage(it, "img", "jpg")
                 if (localUri != null) {
                     launch(Dispatchers.Main) {
-                        val editable = etContent.text
-                        val selectionStart = etContent.selectionStart
-                        
-                        // Copying Google Docs: Ensure image is on its own block line.
-                        // We use \n to keep it tight.
-                        val prefix = if (selectionStart > 0 && editable[selectionStart - 1] != '\n') "\n" else ""
-                        
-                        // Default to Large block. A trailing space ' ' ensures the caret stays small on the new line.
-                        val imageMarkdown = "![Image|Large]($localUri)"
-                        val insertion = "${prefix}${imageMarkdown}\n "
-                        
-                        editable.insert(selectionStart, insertion)
-                        renderImages()
-                        
-                        // Position caret on the new line below the image (Google Docs style)
-                        etContent.requestFocus()
-                        etContent.setSelection(selectionStart + insertion.length)
-                        
-                        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-                        imm.showSoftInput(etContent, InputMethodManager.SHOW_IMPLICIT)
-                        
-                        // Center the focus: scroll so the caret line is in the middle of the screen
-                        scrollToCaret(true)
-
+                        insertMediaBlock("![Image|Large]($localUri)")
                         Toast.makeText(this@EditEntryActivity, getString(R.string.photo_added), Toast.LENGTH_SHORT).show()
                     }
                 }
             }
         }
+    }
+
+    private val audioPickerLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        uri?.let {
+            lifecycleScope.launch(Dispatchers.IO) {
+                val localUri = saveFileToInternalStorage(it, "aud", "mp3")
+                if (localUri != null) {
+                    launch(Dispatchers.Main) {
+                        insertMediaBlock("![Audio]($localUri)")
+                        Toast.makeText(this@EditEntryActivity, getString(R.string.audio_added), Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun insertMediaBlock(markdown: String) {
+        val editable = etContent.text
+        val selectionStart = etContent.selectionStart
+        
+        // Ensure block is on its own line
+        val prefix = if (selectionStart > 0 && editable[selectionStart - 1] != '\n') "\n" else ""
+        val insertion = "${prefix}${markdown}\n"
+        
+        editable.insert(selectionStart, insertion)
+        renderMedia()
+        
+        etContent.requestFocus()
+        etContent.setSelection(selectionStart + insertion.length)
+        
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.showSoftInput(etContent, InputMethodManager.SHOW_IMPLICIT)
+        
+        scrollToCaret(true)
     }
 
     private fun scrollToCaret(smooth: Boolean = true) {
@@ -164,11 +201,11 @@ class EditEntryActivity : AppCompatActivity() {
         }
     }
 
-    private fun saveImageToInternalStorage(uri: Uri): String? {
+    private fun saveFileToInternalStorage(uri: Uri, prefix: String, extension: String): String? {
         return try {
             val inputStream = contentResolver.openInputStream(uri) ?: return null
             val mediaDir = java.io.File(filesDir, "media").apply { if (!exists()) mkdirs() }
-            val fileName = "img_${UUID.randomUUID()}.jpg"
+            val fileName = "${prefix}_${UUID.randomUUID()}.$extension"
             val file = java.io.File(mediaDir, fileName)
             FileOutputStream(file).use { outputStream ->
                 inputStream.copyTo(outputStream)
@@ -179,6 +216,8 @@ class EditEntryActivity : AppCompatActivity() {
             null
         }
     }
+
+    private fun saveImageToInternalStorage(uri: Uri): String? = saveFileToInternalStorage(uri, "img", "jpg")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -191,6 +230,9 @@ class EditEntryActivity : AppCompatActivity() {
         val toolbar = findViewById<MaterialToolbar>(R.id.toolbar)
         setSupportActionBar(toolbar)
         toolbar.setNavigationOnClickListener { finish() }
+
+        successSheet = findViewById(R.id.success_sheet_container)
+        tvStreakCount = findViewById(R.id.tv_streak_count)
 
         ViewCompat.setOnApplyWindowInsetsListener(mainLayout) { _, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -207,6 +249,7 @@ class EditEntryActivity : AppCompatActivity() {
         }
 
         database = AppDatabase.getDatabase(this)
+        habitManager = HabitManager(database)
         entryId = intent.getIntExtra("ENTRY_ID", -1)
         parentId = intent.getIntExtra("PARENT_ID", -1).takeIf { it != -1 }
 
@@ -223,7 +266,7 @@ class EditEntryActivity : AppCompatActivity() {
             imm.showSoftInput(etContent, InputMethodManager.SHOW_IMPLICIT)
         }
 
-        // Tap to Edit: Open options when image is tapped
+        // Tap to Edit: Open options when image or audio is tapped
         etContent.setOnTouchListener { v, event ->
             var handled = false
             if (event.action == MotionEvent.ACTION_UP) {
@@ -239,7 +282,12 @@ class EditEntryActivity : AppCompatActivity() {
                     if (spans.isNotEmpty()) {
                         val start = etContent.text.getSpanStart(spans[0])
                         val end = etContent.text.getSpanEnd(spans[0])
-                        showImageOptionsDialog(start, end)
+                        val markdown = etContent.text.substring(start, end)
+                        if (markdown.startsWith("![Audio]")) {
+                            showAudioOptionsDialog(start, end)
+                        } else {
+                            showImageOptionsDialog(start, end)
+                        }
                         handled = true
                     }
                 }
@@ -277,10 +325,13 @@ class EditEntryActivity : AppCompatActivity() {
                     currentEntryLineSpacing = entry.lineSpacing
                     currentEntryFontStyle = entry.fontStyle
                     
+                    originalTitle = entry.title
+                    originalContent = entry.content
+                    
                     etTitle.setText(entry.title)
                     etContent.setText(entry.content)
                     applyTextPreferences()
-                    etContent.post { renderImages() }
+                    etContent.post { renderMedia() }
                     undoStack.push(entry.content)
                     updateCounts(entry.content)
                     updateDateDisplay(entry.timestamp)
@@ -321,7 +372,21 @@ class EditEntryActivity : AppCompatActivity() {
                     0 -> updateImageSize(path, "Small", start, end)
                     1 -> updateImageSize(path, "Medium", start, end)
                     2 -> updateImageSize(path, "Large", start, end)
-                    3 -> deleteImage(start, end)
+                    3 -> deleteMedia(start, end)
+                }
+            }
+            .show()
+    }
+
+    private fun showAudioOptionsDialog(start: Int, end: Int) {
+        val options = arrayOf(
+            getString(R.string.audio_delete)
+        )
+        AlertDialog.Builder(this)
+            .setTitle(R.string.audio_options)
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> deleteMedia(start, end)
                 }
             }
             .show()
@@ -332,12 +397,12 @@ class EditEntryActivity : AppCompatActivity() {
         if (text is Editable) {
             val newMarkdown = "![Image|$newSize]($path)"
             text.replace(start, end, newMarkdown)
-            renderImages()
+            renderMedia()
             scheduleSave()
         }
     }
 
-    private fun deleteImage(start: Int, end: Int) {
+    private fun deleteMedia(start: Int, end: Int) {
         val text = etContent.text
         if (text is Editable) {
             var rangeStart = start
@@ -345,7 +410,7 @@ class EditEntryActivity : AppCompatActivity() {
             if (rangeStart > 0 && text[rangeStart - 1] == '\n') rangeStart--
             if (rangeEnd < text.length && text[rangeEnd] == '\n') rangeEnd++
             text.delete(rangeStart, rangeEnd)
-            renderImages()
+            renderMedia()
             scheduleSave()
         }
     }
@@ -372,23 +437,24 @@ class EditEntryActivity : AppCompatActivity() {
         }
     }
 
-    private fun renderImages() {
+    private fun renderMedia() {
         if (etContent.width <= 0) {
-            etContent.post { renderImages() }
+            etContent.post { renderMedia() }
             return
         }
 
         val text = etContent.text.toString()
         val spannable = SpannableStringBuilder(text)
-        val regex = "!\\[Image(?:\\|(Small|Medium|Large))?\\]\\((.*?)\\)".toRegex()
         
         val maxWidth = etContent.width - etContent.paddingLeft - etContent.paddingRight
         val displayHeight = resources.displayMetrics.heightPixels
-        val maxHeight = (displayHeight * 0.6f).toInt() // Max 60% of screen height to ensure caret is visible
+        val maxHeight = (displayHeight * 0.6f).toInt()
         
         if (maxWidth <= 0) return
 
-        regex.findAll(text).forEach { match ->
+        // Render Images
+        val imageRegex = "!\\[Image(?:\\|(Small|Medium|Large))?\\]\\((.*?)\\)".toRegex()
+        imageRegex.findAll(text).forEach { match ->
             val sizeStr = match.groups[1]?.value ?: "Large"
             val path = match.groups[2]?.value ?: return@forEach
             val file = java.io.File(path)
@@ -396,45 +462,48 @@ class EditEntryActivity : AppCompatActivity() {
                 try {
                     val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     BitmapFactory.decodeFile(path, options)
-                    
                     val outWidth = options.outWidth
                     val outHeight = options.outHeight
-                    
                     if (outWidth > 0 && outHeight > 0) {
                         val ratio = outHeight.toFloat() / outWidth.toFloat()
-                        
                         var targetWidth = when(sizeStr) {
                             "Small" -> (maxWidth * 0.35f).toInt()
                             "Medium" -> (maxWidth * 0.65f).toInt()
                             else -> maxWidth
                         }
                         var targetHeight = (targetWidth * ratio).toInt()
-                        
-                        // Handle Portrait photos: limit height so they don't dominate the viewport
                         if (targetHeight > maxHeight) {
                             targetHeight = maxHeight
                             targetWidth = (targetHeight / ratio).toInt()
                         }
-                        
                         val sampledOptions = BitmapFactory.Options().apply {
                             inSampleSize = calculateInSampleSize(options, targetWidth, targetHeight)
                         }
                         val bitmap = BitmapFactory.decodeFile(path, sampledOptions)
-                        
                         if (bitmap != null) {
                             val scaledBitmap = Bitmap.createScaledBitmap(bitmap, targetWidth, targetHeight, true)
-                            // ALIGN_BOTTOM aligns the image with the text baseline (keeps caret small if on same line)
                             val span = ImageSpan(this, scaledBitmap, ImageSpan.ALIGN_BOTTOM)
                             val start = match.range.first
                             val end = match.range.last + 1
-                            
                             spannable.setSpan(span, start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-                            
-                            // Align center for the block-based feel
                             spannable.setSpan(AlignmentSpan.Standard(Layout.Alignment.ALIGN_CENTER), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
                         }
                     }
                 } catch (e: Exception) { e.printStackTrace() }
+            }
+        }
+
+        // Render Audio Blocks
+        val audioRegex = "!\\[Audio\\]\\((.*?)\\)".toRegex()
+        audioRegex.findAll(text).forEach { match ->
+            val path = match.groups[1]?.value ?: return@forEach
+            val file = java.io.File(path)
+            if (file.exists()) {
+                val audioSpan = createAudioPlaceholderSpan(maxWidth)
+                val start = match.range.first
+                val end = match.range.last + 1
+                spannable.setSpan(audioSpan, start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                spannable.setSpan(AlignmentSpan.Standard(Layout.Alignment.ALIGN_CENTER), start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
         }
         
@@ -449,6 +518,27 @@ class EditEntryActivity : AppCompatActivity() {
             etContent.setSelection(spannable.length)
         }
         isInitializing = false
+    }
+
+    private fun createAudioPlaceholderSpan(width: Int): ImageSpan {
+        val height = (TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 64f, resources.displayMetrics)).toInt()
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        
+        // Draw background
+        paint.color = Color.parseColor("#333333")
+        canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), 16f, 16f, paint)
+        
+        // Draw icon (placeholder)
+        paint.color = Color.WHITE
+        paint.textSize = 40f
+        val text = "🎵 Audio Recording"
+        val textBounds = Rect()
+        paint.getTextBounds(text, 0, text.length, textBounds)
+        canvas.drawText(text, (width - textBounds.width()) / 2f, (height + textBounds.height()) / 2f, paint)
+        
+        return ImageSpan(this, bitmap, ImageSpan.ALIGN_BOTTOM)
     }
 
     private fun calculateInSampleSize(options: BitmapFactory.Options, reqWidth: Int, reqHeight: Int): Int {
@@ -550,7 +640,7 @@ class EditEntryActivity : AppCompatActivity() {
             "CONDENSED" -> Typeface.create("sans-serif-condensed", Typeface.NORMAL)
             "LIGHT" -> Typeface.create("sans-serif-light", Typeface.NORMAL)
             "MEDIUM" -> Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            "BLACK" -> Typeface.create("sans-serif-black", Typeface.NORMAL)
+            "BLACK" -> Typeface.SANS_SERIF
             else -> Typeface.SANS_SERIF
         }
     }
@@ -569,6 +659,17 @@ class EditEntryActivity : AppCompatActivity() {
         if (type == 1 && (currentEntryFontColor ?: prefs.getInt("font_color", Color.WHITE)) == Color.WHITE) {
             etContent.setTextColor(Color.BLACK)
         }
+
+        // Update Success Sheet background based on theme
+        val sheetBg = successSheet.background as? GradientDrawable
+        if (sheetBg != null) {
+            when (type) {
+                1 -> sheetBg.setColor(Color.parseColor("#E6F0F0F0")) // Light theme
+                2 -> sheetBg.setColor(Color.parseColor("#E61A1A1A")) // Black theme
+                else -> sheetBg.setColor(Color.parseColor("#E62C2C2E")) // Default
+            }
+        }
+        tvStreakCount.setTextColor(if (type == 1) Color.BLACK else Color.WHITE)
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -585,35 +686,201 @@ class EditEntryActivity : AppCompatActivity() {
         return when (item.itemId) {
             R.id.action_undo -> { performUndo(); true }
             R.id.action_redo -> { performRedo(); true }
-            R.id.action_templates -> { showTemplatesDialog(); true }
+            R.id.action_prompts -> { showPromptsDialog(); true }
             R.id.action_styles -> { showStylesModal(); true }
             R.id.action_word_count -> { showWordCountModal(); true }
             R.id.action_add_photo -> { photoPickerLauncher.launch("image/*"); true }
+            R.id.action_add_audio -> { audioPickerLauncher.launch("audio/*"); true }
             R.id.action_share_entry -> { shareEntry(); true }
             else -> super.onOptionsItemSelected(item)
         }
     }
 
-    private fun showTemplatesDialog() {
-        val templates = arrayOf(
-            getString(R.string.template_1),
-            getString(R.string.template_2),
-            getString(R.string.template_3),
-            getString(R.string.template_4),
-            getString(R.string.template_5)
-        )
+    private fun showPromptsDialog() {
+        val dialogView = layoutInflater.inflate(R.layout.dialog_prompts, null)
+        val cgTags = dialogView.findViewById<ChipGroup>(R.id.cg_prompt_tags)
+        val rvPrompts = dialogView.findViewById<RecyclerView>(R.id.rv_prompts)
+        val btnCancel = dialogView.findViewById<Button>(R.id.btn_cancel)
+        val btnAdd = dialogView.findViewById<Button>(R.id.btn_add_selected)
         
-        AlertDialog.Builder(this)
-            .setTitle(R.string.select_template)
-            .setItems(templates) { _, which ->
-                val templateText = templates[which]
+        val allPrompts = mutableListOf<Prompt>()
+        
+        // Load Daily Prompts
+        val dailyTags = listOf(getString(R.string.prompt_tag_daily))
+        allPrompts.add(Prompt(getString(R.string.prompt_d1), dailyTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_d2), dailyTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_d3), dailyTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_d4), dailyTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_d5), dailyTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_d6), dailyTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_d7), dailyTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_d8), dailyTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_d9), dailyTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_d10), dailyTags))
+        
+        // Load Gratitude Prompts
+        val gratitudeTags = listOf(getString(R.string.prompt_tag_gratitude))
+        allPrompts.add(Prompt(getString(R.string.prompt_g1), gratitudeTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_g2), gratitudeTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_g3), gratitudeTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_g4), gratitudeTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_g5), gratitudeTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_g6), gratitudeTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_g7), gratitudeTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_g8), gratitudeTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_g9), gratitudeTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_g10), gratitudeTags))
+
+        // Load Growth Prompts
+        val growthTags = listOf(getString(R.string.prompt_tag_growth))
+        allPrompts.add(Prompt(getString(R.string.prompt_gr1), growthTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_gr2), growthTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_gr3), growthTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_gr4), growthTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_gr5), growthTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_gr6), growthTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_gr7), growthTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_gr8), growthTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_gr9), growthTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_gr10), growthTags))
+
+        // Load Creative Prompts
+        val creativeTags = listOf(getString(R.string.prompt_tag_creative))
+        allPrompts.add(Prompt(getString(R.string.prompt_c1), creativeTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_c2), creativeTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_c3), creativeTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_c4), creativeTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_c5), creativeTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_c6), creativeTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_c7), creativeTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_c8), creativeTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_c9), creativeTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_c10), creativeTags))
+
+        // Load Dev Prompts
+        val devTags = listOf(getString(R.string.prompt_tag_dev))
+        allPrompts.add(Prompt(getString(R.string.prompt_dev1), devTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_dev2), devTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_dev3), devTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_dev4), devTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_dev5), devTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_dev6), devTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_dev7), devTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_dev8), devTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_dev9), devTags))
+        allPrompts.add(Prompt(getString(R.string.prompt_dev10), devTags))
+
+        val adapter = PromptsAdapter()
+        rvPrompts.layoutManager = LinearLayoutManager(this)
+        rvPrompts.adapter = adapter
+        adapter.submitList(allPrompts)
+
+        cgTags.setOnCheckedStateChangeListener { _, checkedIds ->
+            val checkedId = checkedIds.firstOrNull()
+            if (checkedId == R.id.chip_add_tag) {
+                showAddTagDialog(cgTags)
+                cgTags.check(R.id.chip_all)
+                return@setOnCheckedStateChangeListener
+            }
+            
+            val tag = when (checkedId) {
+                R.id.chip_daily -> getString(R.string.prompt_tag_daily)
+                R.id.chip_gratitude -> getString(R.string.prompt_tag_gratitude)
+                R.id.chip_growth -> getString(R.string.prompt_tag_growth)
+                R.id.chip_creative -> getString(R.string.prompt_tag_creative)
+                R.id.chip_dev -> getString(R.string.prompt_tag_dev)
+                else -> {
+                    val chip = cgTags.findViewById<Chip>(checkedId ?: -1)
+                    chip?.text?.toString()
+                }
+            }
+            if (tag == null || tag == "All") adapter.submitList(allPrompts)
+            else adapter.submitList(allPrompts.filter { it.tags.contains(tag) })
+        }
+
+        val dialog = AlertDialog.Builder(this).setView(dialogView).create()
+        
+        btnCancel.setOnClickListener { dialog.dismiss() }
+        btnAdd.setOnClickListener {
+            val selected = adapter.getSelectedPrompts()
+            if (selected.isNotEmpty()) {
                 val currentText = etContent.text.toString()
                 val prefix = if (currentText.isNotEmpty()) "\n\n" else ""
-                etContent.text.append("$prefix$templateText\n")
+                val promptsText = selected.joinToString("\n\n")
+                etContent.text.append("$prefix$promptsText\n")
                 etContent.setSelection(etContent.text.length)
+                renderMedia()
+                updateCounts(etContent.text.toString())
+                scheduleSave()
+            }
+            dialog.dismiss()
+        }
+        
+        dialog.show()
+        // Trigger scrollbar visibility temporarily by "scrolling" in code
+        rvPrompts.post { rvPrompts.scrollBy(0, 1); rvPrompts.scrollBy(0, -1) }
+    }
+
+    private fun showAddTagDialog(cgTags: ChipGroup) {
+        val input = EditText(this)
+        input.hint = getString(R.string.new_tag_hint)
+        val container = FrameLayout(this)
+        val params = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        params.setMargins(48, 24, 48, 24)
+        input.layoutParams = params
+        container.addView(input)
+
+        AlertDialog.Builder(this)
+            .setTitle(R.string.add_tag)
+            .setView(container)
+            .setPositiveButton(R.string.create) { _, _ ->
+                val tagName = input.text.toString().trim()
+                if (tagName.isNotEmpty()) {
+                    // Create chip with Choice style manually using a themed context
+                    val context = ContextThemeWrapper(this, com.google.android.material.R.style.Widget_MaterialComponents_Chip_Choice)
+                    val newChip = Chip(context)
+                    newChip.text = tagName
+                    newChip.isCheckable = true
+                    newChip.setChipBackgroundColorResource(R.color.fab_bg_gray)
+                    newChip.setTextColor(Color.WHITE)
+                    
+                    val addChip = cgTags.findViewById<Chip>(R.id.chip_add_tag)
+                    val index = cgTags.indexOfChild(addChip)
+                    cgTags.addView(newChip, index)
+                }
             }
             .setNegativeButton(R.string.cancel, null)
             .show()
+    }
+
+    data class Prompt(val text: String, val tags: List<String>, var isSelected: Boolean = false)
+
+    private inner class PromptsAdapter : ListAdapter<Prompt, PromptsAdapter.ViewHolder>(PromptDiffCallback()) {
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
+            val view = LayoutInflater.from(parent.context).inflate(R.layout.item_prompt, parent, false)
+            return ViewHolder(view)
+        }
+        override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+            val prompt = getItem(position)
+            holder.tvPrompt.text = prompt.text
+            holder.cbPrompt.setOnCheckedChangeListener(null)
+            holder.cbPrompt.isChecked = prompt.isSelected
+            holder.itemView.setOnClickListener {
+                prompt.isSelected = !prompt.isSelected
+                holder.cbPrompt.isChecked = prompt.isSelected
+            }
+            holder.cbPrompt.setOnCheckedChangeListener { _, isChecked -> prompt.isSelected = isChecked }
+        }
+        fun getSelectedPrompts() = currentList.filter { it.isSelected }.map { it.text }
+        inner class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
+            val cbPrompt: CheckBox = view.findViewById(R.id.cb_prompt)
+            val tvPrompt: TextView = view.findViewById(R.id.tv_prompt_text)
+        }
+    }
+
+    private class PromptDiffCallback : DiffUtil.ItemCallback<Prompt>() {
+        override fun areItemsTheSame(oldItem: Prompt, newItem: Prompt) = oldItem.text == newItem.text
+        override fun areContentsTheSame(oldItem: Prompt, newItem: Prompt) = oldItem == newItem
     }
 
     private fun performUndo() {
@@ -624,7 +891,7 @@ class EditEntryActivity : AppCompatActivity() {
             val previousText = undoStack.peek()
             etContent.setText(previousText)
             etContent.setSelection(previousText.length)
-            renderImages()
+            renderMedia()
             updateCounts(previousText)
             isUndoingOrRedoing = false
             invalidateOptionsMenu()
@@ -638,7 +905,7 @@ class EditEntryActivity : AppCompatActivity() {
             undoStack.push(textToRedo)
             etContent.setText(textToRedo)
             etContent.setSelection(textToRedo.length)
-            renderImages()
+            renderMedia()
             updateCounts(textToRedo)
             isUndoingOrRedoing = false
             invalidateOptionsMenu()
@@ -689,7 +956,7 @@ class EditEntryActivity : AppCompatActivity() {
                 "CONDENSED" -> Typeface.create("sans-serif-condensed", Typeface.NORMAL)
                 "LIGHT" -> Typeface.create("sans-serif-light", Typeface.NORMAL)
                 "MEDIUM" -> Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                "BLACK" -> Typeface.create("sans-serif-black", Typeface.NORMAL)
+                "BLACK" -> Typeface.SANS_SERIF
                 else -> Typeface.SANS_SERIF
             }
             updateGradients()
@@ -804,7 +1071,7 @@ class EditEntryActivity : AppCompatActivity() {
                 }
             }
             currentEntryFontSize = currentFontSize
-            currentEntryFontColor = currentFontColor
+            currentFontColor = currentFontColor
             currentEntryLineSpacing = currentLineSpacing
             currentEntryFontStyle = currentFontStyle
             applyTextPreferences()
@@ -815,10 +1082,13 @@ class EditEntryActivity : AppCompatActivity() {
     }
 
     private fun showWordCountModal() {
-        val text = etContent.text.toString()
-        val words = if (text.isBlank()) 0 else text.trim().split("\\s+".toRegex()).size
-        val charsWithSpaces = text.length
-        val charsWithoutSpaces = text.replace("\\s".toRegex(), "").length
+        val rawText = etContent.text.toString()
+        val cleanText = rawText.replace("!\\[Image(?:\\|(Small|Medium|Large))?\\]\\((.*?)\\)".toRegex(), "")
+                               .replace("!\\[Audio\\]\\((.*?)\\)".toRegex(), "")
+        
+        val words = if (cleanText.isBlank()) 0 else cleanText.trim().split("\\s+".toRegex()).size
+        val charsWithSpaces = cleanText.length
+        val charsWithoutSpaces = cleanText.replace("\\s".toRegex(), "").length
         
         var totalSeconds = (words * 60) / 200
         if (words > 0 && totalSeconds < 15) totalSeconds = 15
@@ -882,7 +1152,9 @@ class EditEntryActivity : AppCompatActivity() {
     }
 
     private fun updateCounts(text: String) {
-        val words = if (text.isBlank()) 0 else text.trim().split("\\s+".toRegex()).size
+        val cleanText = text.replace("!\\[Image(?:\\|(Small|Medium|Large))?\\]\\((.*?)\\)".toRegex(), "")
+                            .replace("!\\[Audio\\]\\((.*?)\\)".toRegex(), "")
+        val words = if (cleanText.isBlank()) 0 else cleanText.trim().split("\\s+".toRegex()).size
         tvWordCountSmall.text = getString(R.string.label_word_count, words)
     }
 
@@ -903,12 +1175,21 @@ class EditEntryActivity : AppCompatActivity() {
 
         val title = etTitle.text.toString().trim()
         val content = etContent.text.toString().trim()
-        if (title.isEmpty() && content.isEmpty() && entryId == -1) return
         
+        // Only trigger streak logic for brand new entries that have content
+        val isNewEntry = entryId == -1
+        val hasChanged = title != originalTitle || content != originalContent
+        
+        // Scenario: Type + and write nothing -> skip save
+        if (title.isEmpty() && content.isEmpty() && isNewEntry) return
+
+        // Scenario: Open existing and change nothing -> skip save
+        if (!hasChanged && !updateTimestamp) return
+
         val timestampToSave = if (updateTimestamp) System.currentTimeMillis() else (lastSavedTimestamp ?: System.currentTimeMillis())
         
         val entry = DiaryEntry(
-            id = if (entryId != -1) entryId else 0,
+            id = if (!isNewEntry) entryId else 0,
             title = title, content = content, isFolder = false,
             parentId = parentId, timestamp = timestampToSave,
             color = entryColor,
@@ -919,7 +1200,29 @@ class EditEntryActivity : AppCompatActivity() {
             fontStyle = currentEntryFontStyle
         )
         val id = database.diaryDao().insertEntry(entry)
-        if (entryId == -1) entryId = id.toInt()
+        
+        // --- Streak Logic Integration ---
+        // Triggered only on the very first save of a new entry that has content.
+        // Editing an old entry (isNewEntry = false) will not count.
+        if (isNewEntry && content.isNotEmpty()) {
+            val containsAudio = content.contains("![Audio]")
+            val result = habitManager.recordEntryAndCalculateStreak(containsAudio)
+            if (result != null) {
+                withContext(Dispatchers.Main) {
+                    val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
+                    if (prefs.getBoolean("reminders_enabled", false)) {
+                        showSuccessSheet(result.streak)
+                    }
+                }
+            }
+        }
+        
+        if (isNewEntry) {
+            entryId = id.toInt()
+            originalTitle = title
+            originalContent = content
+        }
+
         lastSavedTimestamp = timestampToSave
         
         if (updateTimestamp) {
@@ -930,6 +1233,47 @@ class EditEntryActivity : AppCompatActivity() {
         
         val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
         if (prefs.getBoolean("auto_sync", false)) syncToDrive(entry.copy(id = entryId))
+    }
+
+    private fun showSuccessSheet(streak: Int) {
+        tvStreakCount.text = if (streak == 1) "Streak: 1 Day" else "Streak: $streak Days"
+        
+        val calendar = Calendar.getInstance()
+        val dayOfWeek = calendar.get(Calendar.DAY_OF_WEEK) // 1=Sun, 2=Mon...
+        
+        val dayIds = arrayOf(R.id.day_su, R.id.day_m, R.id.day_t, R.id.day_w, R.id.day_th, R.id.day_f, R.id.day_s)
+        val todayId = dayIds[dayOfWeek - 1]
+        
+        dayIds.forEach { id ->
+            val tv = findViewById<TextView>(id)
+            if (id == todayId) {
+                tv.setBackgroundResource(R.drawable.bg_day_active)
+                tv.setTextColor(Color.WHITE)
+            } else {
+                tv.setBackgroundResource(R.drawable.bg_day_inactive)
+                tv.setTextColor(Color.parseColor("#88FFFFFF"))
+            }
+        }
+
+        successSheet.visibility = View.VISIBLE
+        successSheet.translationY = 500f
+        successSheet.animate()
+            .translationY(0f)
+            .setDuration(500)
+            .setListener(null)
+            .withEndAction {
+                lifecycleScope.launch {
+                    delay(3000)
+                    successSheet.animate()
+                        .translationY(500f)
+                        .setDuration(500)
+                        .setListener(object : AnimatorListenerAdapter() {
+                            override fun onAnimationEnd(animation: Animator) {
+                                successSheet.visibility = View.GONE
+                            }
+                        })
+                }
+            }
     }
 
     private fun syncToDrive(entry: DiaryEntry) {
@@ -946,6 +1290,7 @@ class EditEntryActivity : AppCompatActivity() {
                 }
                 val mediaFolderId = getOrCreateMediaFolder(service, rootId)
                 syncImagesInContent(service, entry.content, mediaFolderId)
+                syncAudioInContent(service, entry.content, mediaFolderId)
                 val content = ByteArrayContent.fromString("text/plain", entry.content)
                 var currentDriveId = entry.driveFileId
                 if (currentDriveId != null) service.files().update(currentDriveId, null, content).execute()
@@ -972,13 +1317,27 @@ class EditEntryActivity : AppCompatActivity() {
 
     private fun syncImagesInContent(service: Drive, content: String, mediaFolderId: String) {
         "!\\[Image(?:\\|(?:Small|Medium|Large))?\\]\\((.*?)\\)".toRegex().findAll(content).forEach { match ->
-            val localPath = match.groups[2]?.value ?: return@forEach
+            val localPath = match.groups[1]?.value ?: return@forEach
             val file = java.io.File(localPath)
             if (file.exists()) {
                 val q = "name = '${file.name}' and '$mediaFolderId' in parents and trashed = false"
                 if (service.files().list().setQ(q).setFields("files(id)").execute().files.isEmpty()) {
                     val metadata = File().apply { name = file.name; parents = listOf(mediaFolderId) }
                     service.files().create(metadata, FileContent("image/jpeg", file)).execute()
+                }
+            }
+        }
+    }
+
+    private fun syncAudioInContent(service: Drive, content: String, mediaFolderId: String) {
+        "!\\[Audio\\]\\((.*?)\\)".toRegex().findAll(content).forEach { match ->
+            val localPath = match.groups[1]?.value ?: return@forEach
+            val file = java.io.File(localPath)
+            if (file.exists()) {
+                val q = "name = '${file.name}' and '$mediaFolderId' in parents and trashed = false"
+                if (service.files().list().setQ(q).setFields("files(id)").execute().files.isEmpty()) {
+                    val metadata = File().apply { name = file.name; parents = listOf(mediaFolderId) }
+                    service.files().create(metadata, FileContent("audio/mpeg", file)).execute()
                 }
             }
         }

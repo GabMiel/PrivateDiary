@@ -119,4 +119,6 @@
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 
+    <include layout="@layout/layout_success_sheet" />
+
 </androidx.coordinatorlayout.widget.CoordinatorLayout>
