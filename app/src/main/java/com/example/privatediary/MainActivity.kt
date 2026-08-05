@@ -25,7 +25,6 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.PopupMenu
 import androidx.appcompat.widget.SearchView
 import androidx.appcompat.widget.SwitchCompat
@@ -55,13 +54,12 @@ import com.google.api.services.drive.DriveScopes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : androidx.appcompat.app.AppCompatActivity() {
 
     private lateinit var database: AppDatabase
     private lateinit var adapter: DiaryAdapter
@@ -213,15 +211,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             mainLayout.visibility = View.VISIBLE
         }
-        updateHabitUI()
-    }
-
-    private fun updateHabitUI() {
-        val prefs = getSharedPreferences("settings", MODE_PRIVATE)
-        val remindersEnabled = prefs.getBoolean("reminders_enabled", false)
-        // Point 3: Readiness for hidden streak icon
-        val streakIcon = findViewById<View>(R.id.iv_streak_status) // Assuming this ID for future use
-        streakIcon?.visibility = if (remindersEnabled) View.VISIBLE else View.GONE
+        invalidateOptionsMenu()
     }
 
     private fun showBiometricPrompt() {
@@ -488,8 +478,7 @@ class MainActivity : AppCompatActivity() {
         tvPath.text = path
 
         lifecycleScope.launch {
-            val allFolders = database.diaryDao().getAllFolders().first()
-            val foldersInCurrent = allFolders.filter { it.parentId == parentId && it.id != entryToMove.id }
+            val foldersInCurrent = database.diaryDao().getFoldersByParent(parentId, entryToMove.id)
             
             val listToShow = mutableListOf<DiaryEntry>()
             if (parentId != null) {
@@ -543,7 +532,7 @@ class MainActivity : AppCompatActivity() {
             lifecycleScope.launch { 
                 val entry = database.diaryDao().getEntryById(currentFolderId!!)
                 tvMainTitle.text = entry?.title ?: getString(R.string.app_name)
-                toolbar.navigationIcon = ContextCompat.getDrawable(this@MainActivity, android.R.drawable.ic_menu_directions)
+                toolbar.navigationIcon = null
                 ivDropdownArrow.visibility = View.VISIBLE
                 layoutTitle.isClickable = true
                 applyAppearance() // Re-apply to tint the new arrow
@@ -642,6 +631,10 @@ class MainActivity : AppCompatActivity() {
         menu.findItem(R.id.sort_az)?.isChecked = currentSort == SortType.AZ
         menu.findItem(R.id.sort_za)?.isChecked = currentSort == SortType.ZA
         menu.findItem(R.id.sort_modified)?.isChecked = currentSort == SortType.MODIFIED
+        
+        // Hide/Show Journey menu based on streak toggle
+        menu.findItem(R.id.action_journey)?.isVisible = prefs.getBoolean("reminders_enabled", false)
+        
         return super.onPrepareOptionsMenu(menu)
     }
 
@@ -653,6 +646,7 @@ class MainActivity : AppCompatActivity() {
             R.id.action_sync_cloud -> { showSyncOptionsDialog(); true }
             R.id.action_settings -> { showSettingsDialog(); true }
             R.id.action_help -> { startActivity(Intent(this, FaqActivity::class.java)); true }
+            R.id.action_journey -> { startActivity(Intent(this, JourneyActivity::class.java)); true }
             else -> super.onOptionsItemSelected(item)
         }
     }
@@ -671,7 +665,15 @@ class MainActivity : AppCompatActivity() {
         swSpellChecker.isChecked = prefs.getBoolean("spell_checker", true)
         swReminders.isChecked = prefs.getBoolean("reminders_enabled", false)
         
-        val dialog = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen).setView(dialogView).create()
+        val dialog = android.app.Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen)
+        dialog.setContentView(dialogView)
+        dialog.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+
+        ViewCompat.setOnApplyWindowInsetsListener(dialogView) { v, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            dialogView.findViewById<View>(R.id.settings_toolbar).updatePadding(top = systemBars.top)
+            insets
+        }
 
         val appearanceType = prefs.getInt("appearance_type", 0)
         val (bgColor, textColor, accentColor) = when (appearanceType) {
@@ -699,6 +701,7 @@ class MainActivity : AppCompatActivity() {
         }
         
         dialogView.findViewById<TextView>(R.id.tv_settings_title)?.setTextColor(textColor)
+        dialogView.findViewById<ImageButton>(R.id.btn_back_settings)?.setColorFilter(textColor)
         
         dialogView.findViewById<View>(R.id.setting_appearance).setOnClickListener {
             dialog.dismiss()
@@ -725,8 +728,8 @@ class MainActivity : AppCompatActivity() {
             val newState = !swReminders.isChecked
             swReminders.isChecked = newState
             prefs.edit { putBoolean("reminders_enabled", newState) }
-            updateHabitUI()
-            Toast.makeText(this, if (newState) "Daily Reminders & Habits enabled" else "Daily Reminders & Habits disabled", Toast.LENGTH_SHORT).show()
+            invalidateOptionsMenu()
+            Toast.makeText(this, if (newState) "Streak tracking enabled" else "Streak tracking disabled", Toast.LENGTH_SHORT).show()
         }
         
         dialogView.findViewById<View>(R.id.setting_auto_sync).setOnClickListener {
@@ -765,9 +768,9 @@ class MainActivity : AppCompatActivity() {
         val container = dialogView.findViewById<LinearLayout>(R.id.ll_options_container)
         val prefs = getSharedPreferences("settings", MODE_PRIVATE)
         
-        val dialog = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen)
-            .setView(dialogView)
-            .create()
+        val dialog = android.app.Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen)
+        dialog.setContentView(dialogView)
+        dialog.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
 
         fun updateDialogAppearance() {
             val type = prefs.getInt("appearance_type", 0)

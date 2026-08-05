@@ -8,8 +8,10 @@
 
     <!-- Top Bar -->
     <LinearLayout
+        android:id="@+id/settings_toolbar"
         android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
+        android:layout_height="wrap_content"
+        android:minHeight="?attr/actionBarSize"
         android:orientation="horizontal"
         android:gravity="center_vertical"
         android:paddingStart="4dp"
@@ -140,7 +142,7 @@
                     android:focusable="false" />
             </LinearLayout>
 
-            <!-- Habit Section -->
+            <!-- Streak Section -->
             <LinearLayout
                 android:id="@+id/setting_reminders"
                 android:layout_width="match_parent"
@@ -154,13 +156,13 @@
                     android:layout_height="24dp"
                     android:src="@android:drawable/ic_popup_reminder"
                     app:tint="@color/white"
-                    android:contentDescription="@string/daily_reminders" />
+                    android:contentDescription="@string/enable_streak" />
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:layout_marginStart="16dp"
-                    android:text="@string/daily_reminders"
+                    android:text="@string/enable_streak"
                     android:textColor="@color/white"
                     android:textSize="16sp" />
                 <androidx.appcompat.widget.SwitchCompat

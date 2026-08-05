@@ -35,6 +35,9 @@ interface DiaryDao {
     @Query("SELECT * FROM diary_entries WHERE isFolder = 1")
     fun getAllFolders(): Flow<List<DiaryEntry>>
 
+    @Query("SELECT * FROM diary_entries WHERE isFolder = 1 AND parentId IS :parentId AND id != :excludedId ORDER BY title COLLATE NOCASE ASC")
+    suspend fun getFoldersByParent(parentId: Int?, excludedId: Int): List<DiaryEntry>
+
     @Query("SELECT * FROM diary_entries")
     suspend fun getAllEntriesList(): List<DiaryEntry>
 

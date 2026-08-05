@@ -18,5 +18,6 @@ data class DiaryEntry(
     val fontSize: Float? = null,
     val fontColor: Int? = null,
     val lineSpacing: Float? = null,
-    val fontStyle: String? = null
+    val fontStyle: String? = null,
+    val editorBg: Int? = null
 )

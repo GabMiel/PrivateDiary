@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/main"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="#1A1A1B">
+
+    <com.google.android.material.appbar.AppBarLayout
+        android:id="@+id/app_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#1A1A1B">
+
+        <com.google.android.material.appbar.MaterialToolbar
+            android:id="@+id/toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="?attr/actionBarSize"
+            app:title="@string/action_journey"
+            app:titleTextColor="@android:color/white"
+            app:navigationIcon="?attr/homeAsUpIndicator" />
+    </com.google.android.material.appbar.AppBarLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:padding="24dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tv_journey_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/journaling_journey"
+                android:textColor="@android:color/white"
+                android:textSize="24sp"
+                android:textStyle="bold"
+                android:layout_marginBottom="24dp" />
+
+            <!-- Stats Section -->
+            <TextView
+                android:id="@+id/tv_streak_display"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/current_streak"
+                android:textColor="@android:color/white"
+                android:textSize="18sp"
+                android:layout_marginBottom="8dp" />
+
+            <TextView
+                android:id="@+id/tv_savers_display"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/safety_nets"
+                android:textColor="@android:color/white"
+                android:textSize="18sp"
+                android:layout_marginBottom="8dp" />
+
+            <TextView
+                android:id="@+id/tv_audio_stats_display"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/audio_recordings_label"
+                android:textColor="@android:color/white"
+                android:textSize="18sp"
+                android:layout_marginBottom="32dp" />
+
+            <!-- Milestones Section -->
+            <TextView
+                android:id="@+id/tv_milestones_label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/milestones_label"
+                android:textColor="@color/coding_purple"
+                android:textSize="20sp"
+                android:textStyle="bold"
+                android:layout_marginBottom="16dp" />
+
+            <LinearLayout
+                android:id="@+id/layout_milestones"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <TextView android:id="@+id/milestone_s7" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/streak_milestone_7" android:textSize="16sp" android:layout_marginBottom="8dp" />
+                <TextView android:id="@+id/milestone_s30" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/streak_milestone_30" android:textSize="16sp" android:layout_marginBottom="8dp" />
+                <TextView android:id="@+id/milestone_s100" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/streak_milestone_100" android:textSize="16sp" android:layout_marginBottom="16dp" />
+                <TextView android:id="@+id/milestone_a5" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/audio_milestone_5" android:textSize="16sp" android:layout_marginBottom="8dp" />
+                <TextView android:id="@+id/milestone_a25" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/audio_milestone_25" android:textSize="16sp" android:layout_marginBottom="8dp" />
+                <TextView android:id="@+id/milestone_a100" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/audio_milestone_100" android:textSize="16sp" android:layout_marginBottom="8dp" />
+            </LinearLayout>
+
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

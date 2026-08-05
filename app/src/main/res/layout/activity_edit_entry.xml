@@ -18,11 +18,9 @@
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
-            app:navigationIcon="?attr/homeAsUpIndicator"
             app:menu="@menu/edit_menu"
-            app:contentInsetStart="0dp"
-            app:contentInsetStartWithNavigation="0dp"
-            app:layout_scrollFlags="scroll|enterAlways">
+            app:navigationIcon="@drawable/ic_arrow_back"
+            app:contentInsetStartWithNavigation="0dp">
 
             <EditText
                 android:id="@+id/et_title"
@@ -49,8 +47,7 @@
             android:paddingEnd="16dp"
             android:paddingTop="8dp"
             android:paddingBottom="8dp"
-            android:background="#2C2C2E"
-            app:layout_scrollFlags="scroll|enterAlways">
+            android:background="#2C2C2E">
 
             <TextView
                 android:id="@+id/tv_word_count_small"

@@ -12,5 +12,13 @@ data class UserStats(
     val remindersEnabled: Boolean = false,
     val achievementsEnabled: Boolean = false,
     val lastReplenishDate: String = "", // "yyyy-MM-dd"
-    val totalAudioEntries: Int = 0 // Track progress for "Voice Journaler" achievement
+    val totalAudioEntries: Int = 0, // Track progress for "Voice Journaler" achievement
+    
+    // Milestones reached flags (to trigger one-time celebration)
+    val streak7Reached: Boolean = false,
+    val streak30Reached: Boolean = false,
+    val streak100Reached: Boolean = false,
+    val audio5Reached: Boolean = false,
+    val audio25Reached: Boolean = false,
+    val audio100Reached: Boolean = false
 )

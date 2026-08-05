@@ -225,7 +225,6 @@
     <string name="faq_streak_a">Write an entry daily to build your streak. If you miss a day, a Safety Net (Streak Saver) will be used automatically. You can have up to 3 savers.</string>
 
     <!-- Streaks & Habit -->
-    <string name="daily_reminders">Daily Reminders</string>
     <string name="journaling_journey">Journaling Journey</string>
     <string name="current_streak">Current Streak</string>
     <string name="streak_count">%1$d Days</string>
@@ -234,4 +233,21 @@
     <string name="audio_recordings_label">Audio Recordings: %1$d</string>
     <string name="streak_saved">Safety Net used! Streak saved.</string>
     <string name="streak_updated">Streak: %1$d days!</string>
+
+    <!-- Phase 4: Milestones & Rewards -->
+    <string name="milestones_label">Milestones</string>
+    <string name="streak_milestone_7">7-Day Streak: Week One</string>
+    <string name="streak_milestone_30">30-Day Streak: Committed</string>
+    <string name="streak_milestone_100">100-Day Streak: Journaling Master</string>
+    <string name="audio_milestone_5">5 Recordings: Voice Starter</string>
+    <string name="audio_milestone_25">25 Recordings: Audio Log</string>
+    <string name="audio_milestone_100">100 Recordings: Podcaster Mode</string>
+    <string name="milestone_reached">Milestone Reached!</string>
+    <string name="midnight_theme_unlocked">Reward Unlocked: Midnight Theme!</string>
+    <string name="locked_milestone">Locked</string>
+    <string name="unlocked_milestone">Unlocked</string>
+    <string name="theme_midnight">Midnight</string>
+
+    <string name="enable_streak">Enable Streak</string>
+    <string name="action_journey">Journey</string>
 </resources>

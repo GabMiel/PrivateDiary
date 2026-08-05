@@ -23,6 +23,7 @@
 
         <!-- Preview Area -->
         <FrameLayout
+            android:id="@+id/preview_container"
             android:layout_width="match_parent"
             android:layout_height="100dp"
             android:background="#2C2C2E"
@@ -36,6 +37,43 @@
                 android:gravity="center"
                 android:textColor="@color/white" />
         </FrameLayout>
+
+        <!-- Themes Section (New) -->
+        <TextView
+            android:id="@+id/tv_themes_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="THEMES"
+            android:textColor="#B0B0B0"
+            android:textSize="12sp"
+            android:layout_marginBottom="8dp"
+            android:textStyle="bold" />
+
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:scrollbars="none"
+            android:layout_marginBottom="16dp">
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chip_theme_default"
+                    style="@style/Widget.MaterialComponents.Chip.Choice"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Default"
+                    android:layout_marginEnd="8dp" />
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chip_theme_midnight"
+                    style="@style/Widget.MaterialComponents.Chip.Choice"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/theme_midnight"
+                    android:visibility="gone" />
+            </LinearLayout>
+        </HorizontalScrollView>
 
         <!-- Font Style -->
         <TextView

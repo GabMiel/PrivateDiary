@@ -15,6 +15,12 @@
         app:showAsAction="ifRoom" />
 
     <item
+        android:id="@+id/action_journey"
+        android:title="@string/action_journey"
+        android:icon="@android:drawable/ic_popup_reminder"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/action_sort"
         android:title="@string/action_sort"
         app:showAsAction="never">

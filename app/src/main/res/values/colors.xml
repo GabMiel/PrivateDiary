@@ -20,4 +20,9 @@
     <color name="toolbar_default">#212121</color>
     <color name="toolbar_white">#FFFFFF</color>
     <color name="toolbar_black">#000000</color>
+    <color name="editor_header_gray">#2C2C2E</color>
+
+    <!-- Midnight Theme -->
+    <color name="midnight_bg">#000033</color>
+    <color name="midnight_text">#C0C0C0</color>
 </resources>
